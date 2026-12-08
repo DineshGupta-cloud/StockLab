@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, BarChart3, Bell, Bookmark, ChevronDown, Search, TrendingDown, TrendingUp } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getStockHistory, searchStocks } from "./api";
+import AuthPanel from "./components/AuthPanel";
 
 const initialWatchlist = ["RELIANCE", "TCS", "HDFCBANK", "INFY"];
 const fmt = n => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
@@ -49,7 +50,7 @@ export default function App() {
       <div className="sidebar-bottom"><span className="live-dot"/> <span>Yahoo Finance · delayed</span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
+      <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><AuthPanel/><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
       <section className="welcome"><div><h2>Research with clarity.</h2><p>Your stock analysis workspace, built around Indian equities.</p></div><span className="muted">Data may be delayed</span></section>
       <section className="metrics">
         <Metric title="Selected stock" value={stock?.symbol?.replace(".NS","").replace(".BO","") || selected} note="NSE · Equity"/>
