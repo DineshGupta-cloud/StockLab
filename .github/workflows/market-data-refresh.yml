@@ -1,7 +1,9 @@
 name: Refresh market snapshot
 on:
   schedule:
-    - cron: "45 3 * * 1-5"\n    - cron: "15,45 4-9 * * 1-5"\n    - cron: "15 10 * * 1-5"
+    - cron: "45 3 * * 1-5"
+    - cron: "15,45 4-9 * * 1-5"
+    - cron: "15 10 * * 1-5"
   workflow_dispatch:
 permissions:
   contents: write
