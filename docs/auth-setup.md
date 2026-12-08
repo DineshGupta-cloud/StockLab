@@ -19,3 +19,11 @@ StockLab uses Supabase Auth for email/password registration, login, email verifi
 - Email confirmation behavior is controlled by the Supabase Auth project settings.
 - Use the Tokyo project for development and test accounts. Mumbai production remains untouched.
 - Authenticated database tables and RLS policies will be added in a separate reviewed migration step. Do not assume that signing in alone grants access to user-owned application data.
+
+## FastAPI authentication
+
+The API now has an authenticated identity endpoint: `GET /api/v1/me`. It expects the Supabase access token in the `Authorization: Bearer <access-token>` header and verifies its signature against the project's published JWKS, issuer and `authenticated` audience. The endpoint returns only the verified user ID and email.
+
+Configure the API environment variable `SUPABASE_URL` with the Tokyo development project URL (for example, `https://tahnhzhefqieocetzjpo.supabase.co`). Do not use the frontend publishable key as a substitute for this setting. The API intentionally returns HTTP 503 for this authenticated endpoint until `SUPABASE_URL` is configured; public health and market-data routes remain available.
+
+This endpoint is an authentication foundation only. It does not yet create a profile row, assign roles, or authorize portfolio/watchlist records. Those features must wait for reviewed database migrations and RLS policies.
