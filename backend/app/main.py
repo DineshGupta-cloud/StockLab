@@ -1,8 +1,9 @@
 import os
 
-from fastapi import Depends, FastAPI, HTTPException, Query\n\nfrom app.auth import get_current_user
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import get_current_user
 from app.market_data import get_history, search_stocks
 
 app = FastAPI(title="StockLab API", version="0.1.0")
@@ -22,7 +23,13 @@ app.add_middleware(
 )
 
 
-@app.get("/api/v1/me")\ndef current_user(user=__import__("fastapi").Depends(get_current_user)):\n    """Return the identity from a verified Supabase access token."""\n    return {"id": user["sub"], "email": user.get("email")}\n\n\n@app.get("/health")
+@app.get("/api/v1/me")
+def current_user(user=Depends(get_current_user)):
+    """Return the identity from a verified Supabase access token."""
+    return {"id": user["sub"], "email": user.get("email")}
+
+
+@app.get("/health")
 def health():
     return {"status": "ok", "service": "stocklab-api", "version": "0.1.0"}
 
