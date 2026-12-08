@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pandas as pd
-import yfinance as yf
 
 STOCKS = [
     {"symbol": "RELIANCE", "name": "Reliance Industries", "exchange": "NSE"},
@@ -40,6 +39,8 @@ def resolve_ticker(symbol: str) -> str:
 
 
 def get_history(symbol: str, period: str = "6mo", interval: str = "1d"):
+    import yfinance as yf
+
     ticker = resolve_ticker(symbol)
     frame = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=False)
     if frame.empty:
