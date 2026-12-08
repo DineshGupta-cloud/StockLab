@@ -29,6 +29,8 @@ npm run dev
 Open http://localhost:5173.
 
 ## Deployment
+
+Deployment automation is configured in `.github/workflows/`; the backend test suite and frontend production build run through GitHub Actions.
 1. In GitHub **Settings → Pages**, set the source to **GitHub Actions**.
 2. Deploy `render.yaml` from Render to create the FastAPI web service.
 3. Add repository Actions variable `VITE_API_BASE_URL` containing the Render service URL (for example `https://stocklab-api.onrender.com`, no trailing slash).
