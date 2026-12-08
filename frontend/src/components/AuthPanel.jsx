@@ -21,8 +21,14 @@ export default function AuthPanel() {
       if (sessionError) setError(sessionError.message);
       setSession(data.session);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) setSession(nextSession);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+      setSession(nextSession);
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("reset");
+        setOpen(true);
+        setMessage("Choose a new password for your StockLab account.");
+      }
     });
     return () => {
       mounted = false;
@@ -51,6 +57,12 @@ export default function AuthPanel() {
           ? "Account created. You are signed in."
           : "Account created. Check your email to verify your address before signing in.");
         if (!data.session) setMode("signin");
+      } else if (mode === "reset") {
+        const { error: authError } = await supabase.auth.updateUser({ password });
+        if (authError) throw authError;
+        setMessage("Your password has been updated.");
+        setMode("signin");
+        setOpen(false);
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -126,18 +138,18 @@ export default function AuthPanel() {
           <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
             <button className="auth-close" aria-label="Close sign in" onClick={() => setOpen(false)}><X size={18}/></button>
             <div className="eyebrow">STOCKLAB ACCOUNT</div>
-            <h2 id="auth-title">{mode === "signup" ? "Create your account" : "Welcome back"}</h2>
-            <p>{mode === "signup" ? "Create a private workspace for your watchlists and paper portfolios." : "Sign in to access your personal StockLab workspace."}</p>
+            <h2 id="auth-title">{mode === "signup" ? "Create your account" : mode === "reset" ? "Set a new password" : "Welcome back"}</h2>
+            <p>{mode === "signup" ? "Create a private workspace for your watchlists and paper portfolios." : mode === "reset" ? "Use a strong password you have not used elsewhere." : "Sign in to access your personal StockLab workspace."}</p>
             <form onSubmit={submit} className="auth-form">
+              {mode !== "reset" && <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>}
               {mode === "signup" && <label>Full name<input autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} maxLength={100} required /></label>}
-              <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-              <label>Password<input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} minLength={8} required /></label>
-              <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}</button>
+              <label> {mode === "reset" ? "New password" : "Password"}<input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} minLength={8} required /></label>
+              <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "reset" ? "Update password" : "Sign in"}</button>
             </form>
             {mode === "signin" && <button className="auth-link" onClick={resetPassword} disabled={busy}>Forgot password?</button>}
-            <button className="auth-link" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setMessage(""); }}>
+            {mode !== "reset" && <button className="auth-link" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setMessage(""); }}>
               {mode === "signup" ? "Already have an account? Sign in" : "New to StockLab? Create an account"}
-            </button>
+            </button>}
             {message && <div className="auth-message" role="status">{message}</div>}
             {error && <div className="auth-error" role="alert">{error}</div>}
             <small className="auth-disclaimer">Your account is managed securely by Supabase Auth. Never share your password.</small>
