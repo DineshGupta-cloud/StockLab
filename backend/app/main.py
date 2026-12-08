@@ -1,6 +1,6 @@
 import os
 
-from fastapi import FastAPI, HTTPException, Query\n\nfrom app.auth import get_current_user
+from fastapi import Depends, FastAPI, HTTPException, Query\n\nfrom app.auth import get_current_user
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.market_data import get_history, search_stocks
