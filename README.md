@@ -28,6 +28,10 @@ npm run dev
 ```
 Open http://localhost:5173.
 
+## Authentication setup (development)
+
+StockLab supports Supabase email/password sign-up, sign-in, sign-out and password-reset email flow. See [`docs/auth-setup.md`](docs/auth-setup.md) before enabling it locally. Use the Tokyo development Supabase project and its publishable key only. Do not commit `.env.local` or any secret/service-role key. User profiles and RLS-backed application tables are a separate migration step and are not yet enabled.
+
 ## Deployment
 
 Deployment automation is configured in `.github/workflows/`; the backend test suite and frontend production build run through GitHub Actions.
