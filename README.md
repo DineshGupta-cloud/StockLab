@@ -1,1 +1,40 @@
 # StockLab
+
+StockLab is an Indian equities research workspace for NSE/BSE stocks.
+
+## Included in Stage 1
+- React + Vite dashboard
+- FastAPI market-data API
+- NSE stock search and historical OHLCV charts
+- Browser-local watchlist
+- GitHub Actions CI, Pages deployment and scheduled indicative quote snapshot
+- Render blueprint for the persistent FastAPI service
+
+## Run locally
+Backend (Python 3.10+):
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Frontend (Node.js 20+), in a second terminal:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open http://localhost:5173.
+
+## Deployment
+1. In GitHub **Settings → Pages**, set the source to **GitHub Actions**.
+2. Deploy `render.yaml` from Render to create the FastAPI web service.
+3. Add repository Actions variable `VITE_API_BASE_URL` containing the Render service URL (for example `https://stocklab-api.onrender.com`, no trailing slash).
+4. Confirm the API's `CORS_ORIGINS` includes `https://dineshgupta-cloud.github.io`, then run **Deploy StockLab frontend**.
+
+GitHub Pages hosts only the static frontend. FastAPI needs a separate persistent host such as Render. The scheduled workflow refreshes an indicative snapshot every 30 minutes on weekdays around normal NSE hours; GitHub schedules are best-effort, not real-time.
+
+## Data disclaimer
+Quotes are sourced from Yahoo Finance via yfinance and may be delayed, incomplete, rate-limited or unavailable. This is an educational/paper-analysis tool, not an order-execution system or investment advice. Evaluate exchange-authorized data and licensing before production use.
