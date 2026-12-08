@@ -131,7 +131,7 @@ export default function AuthPanel() {
           <LogIn size={15} /> Sign in
         </button>
       )}
-      {open && !session && (
+      {open && (!session || mode === "reset") && (
         <div className="auth-backdrop" role="presentation" onMouseDown={event => {
           if (event.target === event.currentTarget) setOpen(false);
         }}>
