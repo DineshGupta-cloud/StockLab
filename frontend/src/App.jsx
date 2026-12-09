@@ -9,6 +9,7 @@ const fmt = n => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).fo
 
 export default function App() {
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [results, setResults] = useState([]);
   const [session, setSession] = useState(null);
   const [watchlistCount, setWatchlistCount] = useState(0);
@@ -36,7 +37,7 @@ export default function App() {
     ...row, label: new Date(row.time).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
   })), [stock]);
   const positive = (stock?.change ?? 0) >= 0;
-  const choose = symbol => { setSelected(symbol); setQuery(""); setResults([]); };
+  const choose = symbol => { setSelected(symbol); setQuery(""); setResults([]); setSearchOpen(false); };
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -52,10 +53,10 @@ export default function App() {
         <label htmlFor="public-stock-search">Find a stock</label>
         <div className="public-search-control">
           <Search size={17}/>
-          <input id="public-stock-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by company name or symbol (e.g. TCS, Reliance, HDFC Bank)" autoComplete="off"/>
-          {query && <button type="button" onClick={() => { setQuery(""); setResults([]); }} aria-label="Clear stock search">Clear</button>}
+          <input id="public-stock-search" value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchOpen(true)} onKeyDown={event => { if (event.key === "Escape") setSearchOpen(false); }} placeholder="Search by company name or symbol (e.g. TCS, Reliance, HDFC Bank)" autoComplete="off"/>
+          {query && <button type="button" onClick={() => { setQuery(""); setResults([]); setSearchOpen(true); }} aria-label="Clear stock search">Clear</button>}
         </div>
-        {query.trim() && <div className="public-search-results">
+        {(query.trim() || searchOpen) && <div className="public-search-results">
           {results.length ? results.map(item => <button type="button" key={item.symbol} onClick={() => choose(item.symbol)}>
             <span><b>{item.symbol}</b><small>{item.name}</small></span><span className="tag">{item.exchange || "NSE"}</span>
           </button>) : <p>No matching stock found in the available starter list.</p>}
