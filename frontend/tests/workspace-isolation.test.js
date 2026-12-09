@@ -85,6 +85,20 @@ test("two authenticated users cannot read or mutate each other's workspace", { s
   assert.ifError(listDeleteByB.error);
   assert.deepEqual(listDeleteByB.data, []);
 
+  const ownItem = await userAClient.from("watchlist_items")
+    .insert({ watchlist_id: listA.data.id, symbol: `RLSA${randomUUID().slice(0, 8).toUpperCase()}`, exchange: "NSE" })
+    .select("id,symbol,watchlist_id").single();
+  assert.ifError(ownItem.error);
+  const itemReadByB = await userBClient.from("watchlist_items").select("id").eq("id", ownItem.data.id);
+  assert.ifError(itemReadByB.error);
+  assert.deepEqual(itemReadByB.data, []);
+  const itemUpdateByB = await userBClient.from("watchlist_items").update({ symbol: "HACKED" }).eq("id", ownItem.data.id).select();
+  assert.ifError(itemUpdateByB.error);
+  assert.deepEqual(itemUpdateByB.data, []);
+  const itemDeleteByB = await userBClient.from("watchlist_items").delete().eq("id", ownItem.data.id).select();
+  assert.ifError(itemDeleteByB.error);
+  assert.deepEqual(itemDeleteByB.data, []);
+
   const crossOwnerItem = await userBClient.from("watchlist_items")
     .insert({ watchlist_id: listA.data.id, symbol: "RLSBLOCKTEST", exchange: "NSE" }).select();
   assert.ok(crossOwnerItem.error, "User B must not add an item to User A's watchlist");
