@@ -56,6 +56,42 @@ test("integration prerequisites are explicitly configured", { skip: configured ?
   assert.ok(configured);
 });
 
+
+test("authenticated inserts derive ownership and reject client-supplied user IDs", { skip: configured ? false : "Live Supabase credentials are not configured." }, async () => {
+  assert.ok(userAClient && userBClient && userAId && userBId);
+
+  const createdList = await userAClient.from("watchlists")
+    .insert({ name: `A private list ${randomUUID().slice(0, 8)}` })
+    .select("id,user_id,name").single();
+  assert.ifError(createdList.error);
+  assert.equal(createdList.data.user_id, userAId);
+
+  const hiddenList = await userBClient.from("watchlists")
+    .select("id").eq("id", createdList.data.id);
+  assert.ifError(hiddenList.error);
+  assert.deepEqual(hiddenList.data, []);
+
+  const createdPortfolio = await userAClient.from("portfolios")
+    .insert({ name: `A test portfolio ${randomUUID().slice(0, 8)}`, initial_capital: "250000.25" })
+    .select("id,user_id,initial_capital").single();
+  assert.ifError(createdPortfolio.error);
+  assert.equal(createdPortfolio.data.user_id, userAId);
+  assert.equal(Number(createdPortfolio.data.initial_capital), 250000.25);
+
+  const hiddenPortfolio = await userBClient.from("portfolios")
+    .select("id").eq("id", createdPortfolio.data.id);
+  assert.ifError(hiddenPortfolio.error);
+  assert.deepEqual(hiddenPortfolio.data, []);
+
+  const spoofedList = await userBClient.from("watchlists")
+    .insert({ name: "Spoofed owner", user_id: userAId }).select();
+  assert.ok(spoofedList.error, "Client must not be allowed to supply user_id");
+
+  const spoofedPortfolio = await userBClient.from("portfolios")
+    .insert({ name: "Spoofed portfolio", initial_capital: "100000", user_id: userAId }).select();
+  assert.ok(spoofedPortfolio.error, "Client must not be allowed to supply user_id");
+});
+
 test("two authenticated users cannot read or mutate each other's workspace", { skip: configured ? false : "Live Supabase credentials are not configured." }, async () => {
   assert.ok(userAClient && userBClient && userAId && userBId);
 
