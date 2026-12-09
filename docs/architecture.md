@@ -62,6 +62,11 @@ A modular monolith is the preferred first production architecture. Do not split 
 - Authenticated clients can select their own profile and update only `display_name`; they cannot insert/delete profiles or change roles.
 - The role constraint allows `USER` and `ADMIN`; `ADMIN` assignment is reserved for trusted database administrators.
 - Migration `20261209041241_profiles_and_rls` is applied to the Tokyo development project only. Mumbai production is unchanged.
+- Migration `20261209042844_user_workspace` creates `watchlists`, `watchlist_items` and `portfolios`, each with RLS enabled and owner-only policies for all CRUD operations.
+- Watchlist items carry both `watchlist_id` and `user_id`; a composite foreign key prevents an item from being attached to another user's watchlist.
+- Authenticated clients cannot set ownership IDs or the default-watchlist flag. Portfolio currency is fixed to INR, and starting capital cannot be changed after creation through the client.
+- New accounts receive a default watchlist and a private INR 100,000 paper portfolio through a restricted Auth trigger. Existing accounts are backfilled by the migration.
+- These tables are live in Tokyo development; frontend workspace integration and authenticated cross-user integration tests are still pending.
 
 
 Roles:
