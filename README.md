@@ -18,21 +18,21 @@ Yahoo Finance is the market-data source. Availability, intraday history, quote f
 Requires Node.js 20+.
 
 ```bash
-npm ci
+npm install
 npm run dev
 ```
 
-The Vite development server proxies `/api/yahoo` to the local API server. In a second terminal:
+In a second terminal, start the Yahoo proxy:
 
 ```bash
 npm start
 ```
 
-The API server listens on port 4000. The Vite frontend is available at the URL printed by Vite.
+The API server listens on port 4000. Vite prints the frontend URL in the first terminal.
 
 ## Build and run as one service
 ```bash
-npm ci
+npm install
 npm run build
 npm start
 ```
