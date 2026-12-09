@@ -1,19 +1,39 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, BarChart3, Bell, Bookmark, ChevronDown, Search, TrendingDown, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Bell, Bookmark, Search, TrendingUp } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { getStockHistory, searchStocks } from "./api";
+import { getPopularStocks, getRecentStocks, getStockHistory, getStocksByCategory, searchStocks, STARTER_STOCKS, STOCK_CATEGORIES } from "./api";
 import AuthPanel from "./components/AuthPanel";
 import WorkspacePanel from "./components/WorkspacePanel";
 
 const fmt = n => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
+const RECENT_KEY = "stocklab.recentStocks";
+const SELECTED_KEY = "stocklab.selectedStock";
+
+function readStoredValue(key, fallback) {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export default function App() {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState(() => getPopularStocks());
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeCategory, setActiveCategory] = useState("Popular");
+  const [recentSymbols, setRecentSymbols] = useState(() => {
+    const saved = readStoredValue(RECENT_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
   const [session, setSession] = useState(null);
   const [watchlistCount, setWatchlistCount] = useState(0);
-  const [selected, setSelected] = useState("RELIANCE");
+  const [selected, setSelected] = useState(() => {
+    const stored = readStoredValue(SELECTED_KEY, "RELIANCE");
+    return STARTER_STOCKS.some(stock => stock.symbol === stored) ? stored : "RELIANCE";
+  });
   const [period, setPeriod] = useState("6mo");
   const [stock, setStock] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -21,12 +41,23 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(() => searchStocks(query).then(data => active && setResults(data)).catch(() => active && setResults([])), 180);
-    return () => { active = false; clearTimeout(timer); };
-  }, [query]);
+    const loadResults = query.trim()
+      ? searchStocks(query)
+      : Promise.resolve(getStocksByCategory(activeCategory || "Popular"));
+    loadResults.then(data => {
+      if (active) {
+        setResults(data);
+        setActiveIndex(0);
+      }
+    });
+    return () => { active = false; };
+  }, [query, activeCategory]);
+
   useEffect(() => {
     let active = true;
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
+    setStock(null);
     getStockHistory(selected, period).then(data => active && setStock(data))
       .catch(err => { if (active) { setStock(null); setError(err.message); } })
       .finally(() => active && setLoading(false));
@@ -37,7 +68,53 @@ export default function App() {
     ...row, label: new Date(row.time).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
   })), [stock]);
   const positive = (stock?.change ?? 0) >= 0;
-  const choose = symbol => { setSelected(symbol); setQuery(""); setResults([]); setSearchOpen(false); };
+  const selectedStock = STARTER_STOCKS.find(item => item.symbol === selected);
+  const recentStocks = getRecentStocks(recentSymbols);
+
+  const choose = symbol => {
+    setSelected(symbol);
+    setQuery("");
+    setResults(getPopularStocks());
+    setActiveCategory("Popular");
+    setActiveIndex(0);
+    setSearchOpen(false);
+    const nextRecent = [symbol, ...recentSymbols.filter(item => item !== symbol)].slice(0, 6);
+    setRecentSymbols(nextRecent);
+    try {
+      window.localStorage.setItem(SELECTED_KEY, JSON.stringify(symbol));
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent));
+    } catch { /* Search and selection continue when browser storage is unavailable. */ }
+  };
+
+  const selectCategory = category => {
+    setActiveCategory(category);
+    setQuery("");
+    setResults(getStocksByCategory(category));
+    setActiveIndex(0);
+    setSearchOpen(true);
+  };
+
+  const handleSearchKeyDown = event => {
+    if (event.key === "Escape") {
+      setSearchOpen(false);
+      setActiveIndex(0);
+      return;
+    }
+    if (event.key === "ArrowDown" && results.length) {
+      event.preventDefault();
+      setSearchOpen(true);
+      setActiveIndex(index => (index + 1) % results.length);
+    }
+    if (event.key === "ArrowUp" && results.length) {
+      event.preventDefault();
+      setSearchOpen(true);
+      setActiveIndex(index => (index - 1 + results.length) % results.length);
+    }
+    if (event.key === "Enter" && searchOpen && results[activeIndex]) {
+      event.preventDefault();
+      choose(results[activeIndex].symbol);
+    }
+  };
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -53,17 +130,26 @@ export default function App() {
         <label htmlFor="public-stock-search">Find a stock</label>
         <div className="public-search-control">
           <Search size={17}/>
-          <input id="public-stock-search" value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchOpen(true)} onKeyDown={event => { if (event.key === "Escape") setSearchOpen(false); }} placeholder="Search by company name or symbol (e.g. TCS, Reliance, HDFC Bank)" autoComplete="off"/>
-          {query && <button type="button" onClick={() => { setQuery(""); setResults([]); setSearchOpen(true); }} aria-label="Clear stock search">Clear</button>}
+          <input id="public-stock-search" role="combobox" aria-autocomplete="list" aria-controls="stock-search-options" aria-expanded={searchOpen} aria-activedescendant={searchOpen && results[activeIndex] ? `stock-option-${results[activeIndex].symbol}` : undefined} value={query} onChange={event => { setQuery(event.target.value); setActiveCategory(""); setSearchOpen(true); }} onFocus={() => { setSearchOpen(true); if (!query.trim()) { setActiveCategory("Popular"); setResults(getPopularStocks()); } }} onKeyDown={handleSearchKeyDown} placeholder="Search company or NSE symbol (e.g. TCS, Reliance, HDFC Bank)" autoComplete="off"/>
+          {query && <button type="button" onClick={() => { setQuery(""); setActiveCategory("Popular"); setResults(getPopularStocks()); setActiveIndex(0); setSearchOpen(true); }} aria-label="Clear stock search">Clear</button>}
         </div>
-        {(query.trim() || searchOpen) && <div className="public-search-results">
-          {results.length ? results.map(item => <button type="button" key={item.symbol} onClick={() => choose(item.symbol)}>
-            <span><b>{item.symbol}</b><small>{item.name}</small></span><span className="tag">{item.exchange || "NSE"}</span>
-          </button>) : <p>No matching stock found in the available starter list.</p>}
+        <div className="stock-category-row" aria-label="Stock categories">
+          {STOCK_CATEGORIES.map(category => <button type="button" key={category} className={activeCategory === category ? "active" : ""} onClick={() => selectCategory(category)}>{category}</button>)}
+        </div>
+        {searchOpen && <div className="public-search-results" id="stock-search-options" role="listbox" aria-label="Stock search results">
+          {!query.trim() && recentStocks.length > 0 && <div className="recent-stock-section"><div className="stock-results-heading">Recently viewed</div><div className="recent-stock-chips">{recentStocks.map(item => <button type="button" key={item.symbol} onClick={() => choose(item.symbol)}>{item.symbol}</button>)}</div></div>}
+          {results.length ? <>
+            {!query.trim() && <div className="stock-results-heading">{activeCategory || "Popular stocks"}</div>}
+            {results.map((item, index) => <button type="button" role="option" aria-selected={activeIndex === index} id={`stock-option-${item.symbol}`} className={activeIndex === index ? "keyboard-active" : ""} key={item.symbol} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(item.symbol)}>
+              <span><b>{item.symbol}</b><small>{item.name}</small></span><span className="stock-result-meta"><small>{item.sector}</small><span className="tag">{item.exchange}</span></span>
+            </button>)}
+          </> : <p>No matching stock in the current curated catalogue. Try a symbol such as TCS or INFY.</p>}
+          <div className="stock-search-footer">Use ↑ ↓ to navigate · Enter to select · Esc to close</div>
         </div>}
+        <div className="selected-stock-caption">Selected: <strong>{selectedStock?.name || selected}</strong> <span>({selected} · NSE)</span></div>
       </section>
       <section className="metrics">
-        <Metric title="Selected stock" value={stock?.symbol?.replace(".NS","").replace(".BO","") || selected} note="NSE · Equity"/>
+        <Metric title="Selected stock" value={stock?.symbol?.replace(".NS","").replace(".BO","") || selected} note={selectedStock?.name || "NSE · Equity"}/>
         <Metric title="Last available close" value={stock ? `₹${fmt(stock.latest.close)}` : "—"} note={stock?.latest?.time || "Waiting for data"}/>
         <Metric title="Previous session change" value={stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : "—"} note="Compared with prior candle" tone={stock ? (positive?"positive":"negative") : ""}/>
         <Metric title="Watchlist" value={watchlistCount} note={session ? "Stocks in selected list" : "Sign in to save stocks"}/>
@@ -71,7 +157,7 @@ export default function App() {
       <div className="content-grid">
         <section className="panel chart-panel">
           <div className="panel-head"><div><div className="eyebrow">PRICE PERFORMANCE</div><h3>{selected} <span className="tag">NSE</span></h3></div><div className="periods">{["1mo","3mo","6mo","1y","2y"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p.toUpperCase()}</button>)}</div></div>
-          {loading ? <div className="state">Loading historical prices…</div> : error ? <div className="state error"><b>Market data unavailable</b><p>{error}</p><small>Check API deployment and retry.</small></div> : <div className="chart-wrap"><div className="chart-summary"><strong>₹{stock ? fmt(stock.latest.close) : "—"}</strong><span className={positive?"positive":"negative"}>{stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : ""}</span></div><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:18,right:8,left:0,bottom:0}}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.24}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3c" vertical={false}/><XAxis dataKey="label" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} minTickGap={35}/><YAxis domain={["auto","auto"]} orientation="right" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} width={58} tickFormatter={v=>`₹${v}`}/><Tooltip contentStyle={{background:"#101a2a",border:"1px solid #29364a",borderRadius:10,color:"#e8eef7"}} formatter={v=>[`₹${fmt(v)}`,"Close"]}/><Area type="monotone" dataKey="close" stroke="#38bdf8" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div>}
+          {loading ? <div className="state">Loading historical prices…</div> : error ? <div className="state error"><b>Market data unavailable</b><p>{error}</p><small>Stock search still works. Check the market-data API and retry.</small></div> : <div className="chart-wrap"><div className="chart-summary"><strong>₹{stock ? fmt(stock.latest.close) : "—"}</strong><span className={positive?"positive":"negative"}>{stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : ""}</span></div><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:18,right:8,left:0,bottom:0}}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.24}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3c" vertical={false}/><XAxis dataKey="label" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} minTickGap={35}/><YAxis domain={["auto","auto"]} orientation="right" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} width={58} tickFormatter={v=>`₹${v}`}/><Tooltip contentStyle={{background:"#101a2a",border:"1px solid #29364a",borderRadius:10,color:"#e8eef7"}} formatter={v=>[`₹${fmt(v)}`,"Close"]}/><Area type="monotone" dataKey="close" stroke="#38bdf8" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div>}
           <div className="chart-foot"><span>Source: {stock?.provider || "Yahoo Finance"}</span><span>Historical close prices · INR</span></div>
         </section>
         <WorkspacePanel key={session?.user?.id || "guest"} session={session} query={query} setQuery={setQuery} results={results} onChoose={choose} onWatchlistCountChange={setWatchlistCount}/>
