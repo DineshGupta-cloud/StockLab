@@ -107,7 +107,13 @@ def _latest_close_and_change(frame):
     }
 
 
+_MARKET_CACHE = {"at": 0.0, "value": None}
+_RECOMMENDATION_CACHE = {"at": 0.0, "value": None}
+
+
 def get_market_overview():
+    if _MARKET_CACHE["value"] is not None and time.time() - _MARKET_CACHE["at"] < 300:
+        return _MARKET_CACHE["value"]
     import yfinance as yf
 
     indices = []
@@ -121,12 +127,14 @@ def get_market_overview():
                 indices.append({"name": name, "symbol": ticker, "error": "No recent index data"})
         except Exception:
             indices.append({"name": name, "symbol": ticker, "error": "Index data temporarily unavailable"})
-    return {
+    result = {
         "indices": indices,
         "provider": "Yahoo Finance via yfinance",
         "delayed": True,
         "asOf": datetime.now(timezone.utc).isoformat(),
     }
+    _MARKET_CACHE.update({"at": time.time(), "value": result})
+    return result
 
 
 def _rsi(series, window=14):
@@ -196,6 +204,8 @@ def _score_stock(symbol, frame):
 
 
 def get_stock_recommendations():
+    if _RECOMMENDATION_CACHE["value"] is not None and time.time() - _RECOMMENDATION_CACHE["at"] < 900:
+        return _RECOMMENDATION_CACHE["value"]
     import yfinance as yf
 
     tickers = [f"{symbol}.NS" for symbol in _RECOMMENDATION_UNIVERSE]
@@ -222,7 +232,7 @@ def get_stock_recommendations():
             except (KeyError, TypeError, ValueError, IndexError):
                 continue
     recommendations.sort(key=lambda item: (item["score"], item["momentum3m"]), reverse=True)
-    return {
+    result = {
         "recommendations": recommendations[:8],
         "universeSize": len(_RECOMMENDATION_UNIVERSE),
         "provider": "Yahoo Finance via yfinance",
@@ -230,3 +240,5 @@ def get_stock_recommendations():
         "method": "Rules-based technical screen: trend, momentum, RSI and relative volume",
         "disclaimer": "Screening signals are educational research, not personalized financial advice or a buy/sell instruction.",
     }
+    _RECOMMENDATION_CACHE.update({"at": time.time(), "value": result})
+    return result
