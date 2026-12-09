@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: write
 jobs:
   frontend-build:
     runs-on: ubuntu-latest
@@ -21,27 +20,6 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build
-  frontend-pr-preview:
-    if: github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm install --no-audit --no-fund
-      - name: Build preview
-        working-directory: frontend
-        run: npm run build
-      - name: Upload preview build
-        uses: actions/upload-artifact@v4
-        with:
-          name: stocklab-${{ github.ref_name }}-preview
-          path: frontend/dist/
-          if-no-files-found: error
-          retention-days: 7
   backend-checks:
     runs-on: ubuntu-latest
     defaults:
