@@ -88,7 +88,7 @@ export default function WorkspacePanel({ session, query, setQuery, results, onCh
   const run = async action => {
     setBusy(true); setError(""); setNotice("");
     try { await action(); }
-    catch (actionError) { setError(actionError.message || "The change could not be saved."); }
+    catch (actionError) { setError(actionError.code === "23505" ? "This stock is already in the selected watchlist." : actionError.message || "The change could not be saved."); }
     finally { setBusy(false); }
   };
 
@@ -178,7 +178,7 @@ export default function WorkspacePanel({ session, query, setQuery, results, onCh
     }
     run(async () => {
       const { data, error: insertError } = await supabase.from("portfolios")
-        .insert({ name, initial_capital: capital })
+        .insert({ name, initial_capital: initialCapital.trim() })
         .select("id,name,currency,initial_capital,created_at").single();
       if (insertError) throw insertError;
       setPortfolios(current => [...current, data]); setNewPortfolioName("");
