@@ -32,10 +32,14 @@
 
 ## Phase 2 — User workspace
 
-- [ ] Replace browser-global watchlists with authenticated user-owned watchlists.
-- [ ] Add profile/preferences and user settings.
-- [ ] Add portfolio creation with default INR 100,000 capital.
-- [ ] Add tests proving users cannot access another user's records.
+- [x] Apply migration `20261209042844_user_workspace` to Tokyo development.
+- [x] Create private `watchlists`, `watchlist_items` and `portfolios` tables with RLS enabled.
+- [x] Add ownership policies for SELECT, INSERT, UPDATE and DELETE, plus least-privilege column grants.
+- [x] Create default watchlist and INR 100,000 portfolio on signup; backfill existing accounts.
+- [ ] Replace browser-global watchlists with authenticated Supabase-backed watchlists in the UI.
+- [ ] Add profile/preferences and user settings UI.
+- [ ] Add portfolio creation and listing UI.
+- [ ] Run authenticated two-user integration tests for cross-user SELECT/INSERT/UPDATE/DELETE denial.
 
 ## Phase 3 — Market-data foundation
 
@@ -86,4 +90,4 @@
 
 Branch: `feature/supabase-foundation`
 
-Completed in this slice: Supabase frontend auth foundation, FastAPI token verification foundation, and migration `20261209041241_profiles_and_rls` applied and verified in Tokyo development. The existing market dashboard remains the baseline. Frontend build and backend JWT tests still need execution; no successful CI run is claimed.
+Completed in this slice: Supabase frontend auth foundation, FastAPI token verification foundation, profile/RLS migration `20261209041241_profiles_and_rls`, and User Workspace schema migration `20261209042844_user_workspace` applied to Tokyo development. The three workspace tables have RLS enabled and four ownership policies each; least-privilege grants were checked. The security advisor reported no findings. The existing market dashboard remains unchanged. Workspace UI, authenticated two-user integration tests, frontend build, and backend JWT tests remain pending. Mumbai production and `main` were not changed.
