@@ -1,9 +1,20 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+import math
+import threading
 import time
 
+import httpx
 import pandas as pd
+
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+YAHOO_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json,text/plain,*/*",
+}
 
 STOCKS = [
     {"symbol": "RELIANCE", "name": "Reliance Industries", "exchange": "NSE"},
@@ -41,94 +52,151 @@ def resolve_ticker(symbol: str) -> str:
     return clean if clean.endswith((".NS", ".BO")) else f"{clean}.NS"
 
 
-def get_history(symbol: str, period: str = "6mo", interval: str = "1d"):
-    import yfinance as yf
+# Yahoo Finance chart API proxy with the same browser-style headers and
+# short-lived response caching used by the TechStock reference project.
+_RESPONSE_CACHE: dict[tuple, tuple[float, dict]] = {}
+_REQUEST_LOCKS: dict[tuple, threading.Lock] = {}
+_CACHE_GUARD = threading.Lock()
 
-    ticker = resolve_ticker(symbol)
-    frame = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=False)
-    if frame.empty:
-        raise ValueError(f"No market data returned for {ticker}. Check the symbol or try later.")
 
-    frame = frame.reset_index()
-    date_column = "Datetime" if "Datetime" in frame.columns else "Date"
+def _fetch_yahoo_chart(symbol: str, period: str, interval: str) -> dict:
+    key = (symbol, period, interval)
+    with _CACHE_GUARD:
+        cached = _RESPONSE_CACHE.get(key)
+        if cached and cached[0] > time.time():
+            return cached[1]
+        request_lock = _REQUEST_LOCKS.setdefault(key, threading.Lock())
+
+    # Share an in-flight request for the same symbol/range/interval.
+    with request_lock:
+        with _CACHE_GUARD:
+            cached = _RESPONSE_CACHE.get(key)
+            if cached and cached[0] > time.time():
+                return cached[1]
+
+        response = httpx.get(
+            YAHOO_CHART_URL.format(symbol=symbol),
+            params={"range": period, "interval": interval, "events": "div,splits"},
+            headers=YAHOO_HEADERS,
+            timeout=25.0,
+            follow_redirects=True,
+        )
+        if response.status_code == 429:
+            raise RuntimeError("Yahoo Finance is temporarily rate-limiting requests. Please retry shortly.")
+        response.raise_for_status()
+        payload = response.json()
+        chart = payload.get("chart") or {}
+        if chart.get("error"):
+            detail = chart["error"].get("description") or "Yahoo Finance returned a chart error."
+            raise RuntimeError(detail)
+        results = chart.get("result") or []
+        if not results:
+            raise ValueError(f"No Yahoo Finance data returned for {symbol}. Check the symbol or try another range.")
+        # Daily candles are cached for five minutes; intraday candles for ten seconds.
+        ttl = 10 if interval in {"1m", "2m", "5m", "15m", "30m", "60m", "90m"} else 300
+        with _CACHE_GUARD:
+            _RESPONSE_CACHE[key] = (time.time() + ttl, payload)
+        return payload
+
+
+def _chart_rows(payload: dict) -> tuple[dict, list[dict]]:
+    result = payload["chart"]["result"][0]
+    timestamps = result.get("timestamp") or []
+    quote_list = (result.get("indicators") or {}).get("quote") or [{}]
+    quote = quote_list[0]
+    meta = result.get("meta") or {}
     rows = []
-    for _, row in frame.iterrows():
-        stamp = pd.Timestamp(row[date_column])
-        if stamp.tzinfo is not None:
+    for index, timestamp in enumerate(timestamps):
+        try:
+            values = {
+                "open": quote.get("open", [])[index],
+                "high": quote.get("high", [])[index],
+                "low": quote.get("low", [])[index],
+                "close": quote.get("close", [])[index],
+                "volume": (quote.get("volume") or [])[index],
+            }
+            if not all(value is not None and math.isfinite(float(value)) for value in values.values() if value is not None):
+                continue
+            if any(values[key] is None for key in ("open", "high", "low", "close")):
+                continue
+            stamp = pd.to_datetime(timestamp, unit="s", utc=True)
             stamp = stamp.tz_convert("Asia/Kolkata")
-        rows.append({
-            "time": stamp.strftime("%Y-%m-%d"),
-            "open": round(float(row["Open"]), 2),
-            "high": round(float(row["High"]), 2),
-            "low": round(float(row["Low"]), 2),
-            "close": round(float(row["Close"]), 2),
-            "volume": int(row["Volume"]) if pd.notna(row["Volume"]) else 0,
-        })
+            rows.append({
+                "time": stamp.strftime("%Y-%m-%d"),
+                "open": round(float(values["open"]), 2),
+                "high": round(float(values["high"]), 2),
+                "low": round(float(values["low"]), 2),
+                "close": round(float(values["close"]), 2),
+                "volume": int(values["volume"] or 0),
+            })
+        except (IndexError, TypeError, ValueError, OverflowError):
+            continue
+    return meta, rows
+
+
+def get_history(symbol: str, period: str = "6mo", interval: str = "1d"):
+    ticker = resolve_ticker(symbol)
+    payload = _fetch_yahoo_chart(ticker, period, interval)
+    meta, rows = _chart_rows(payload)
+    if not rows:
+        raise ValueError(f"No usable market candles returned for {ticker}. Please retry later.")
     latest = rows[-1]
     previous = rows[-2] if len(rows) > 1 else latest
     change = latest["close"] - previous["close"]
     change_pct = change / previous["close"] * 100 if previous["close"] else 0
     return {
         "symbol": ticker,
-        "currency": "INR",
+        "currency": meta.get("currency", "INR"),
         "latest": latest,
         "change": round(change, 2),
         "changePercent": round(change_pct, 2),
         "history": rows,
-        "provider": "Yahoo Finance via yfinance",
+        "provider": "Yahoo Finance Chart API (TechStock-style proxy)",
         "delayed": True,
     }
 
 
-# Indicative index snapshot and transparent, rules-based stock screening.
-# Yahoo Finance data can be delayed or incomplete; never treat this as an execution quote.
 _INDEX_TICKERS = {"NIFTY 50": "^NSEI", "SENSEX": "^BSESN"}
 _RECOMMENDATION_UNIVERSE = [
     "RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY",
     "SBIN", "BHARTIARTL", "LT", "AXISBANK", "TATAMOTORS",
     "SUNPHARMA", "BAJFINANCE", "BEL", "NTPC", "POWERGRID",
 ]
-
-
-def _latest_close_and_change(frame):
-    if frame is None or frame.empty or "Close" not in frame:
-        return None
-    closes = frame["Close"].dropna()
-    if closes.empty:
-        return None
-    latest = float(closes.iloc[-1])
-    previous = float(closes.iloc[-2]) if len(closes) > 1 else latest
-    return {
-        "value": round(latest, 2),
-        "change": round(latest - previous, 2),
-        "changePercent": round((latest - previous) / previous * 100, 2) if previous else 0,
-        "time": str(closes.index[-1].date()),
-    }
-
-
 _MARKET_CACHE = {"at": 0.0, "value": None}
 _RECOMMENDATION_CACHE = {"at": 0.0, "value": None}
+
+
+def _latest_close_and_change(rows):
+    if not rows:
+        return None
+    latest = rows[-1]
+    previous = rows[-2] if len(rows) > 1 else latest
+    change = latest["close"] - previous["close"]
+    return {
+        "value": latest["close"],
+        "change": round(change, 2),
+        "changePercent": round(change / previous["close"] * 100, 2) if previous["close"] else 0,
+        "time": latest["time"],
+    }
 
 
 def get_market_overview():
     if _MARKET_CACHE["value"] is not None and time.time() - _MARKET_CACHE["at"] < 300:
         return _MARKET_CACHE["value"]
-    import yfinance as yf
-
     indices = []
     for name, ticker in _INDEX_TICKERS.items():
         try:
-            frame = yf.Ticker(ticker).history(period="5d", interval="1d", auto_adjust=True)
-            quote = _latest_close_and_change(frame)
-            if quote:
-                indices.append({"name": name, "symbol": ticker, **quote})
-            else:
-                indices.append({"name": name, "symbol": ticker, "error": "No recent index data"})
-        except Exception:
-            indices.append({"name": name, "symbol": ticker, "error": "Index data temporarily unavailable"})
+            payload = _fetch_yahoo_chart(ticker, "5d", "1d")
+            _, rows = _chart_rows(payload)
+            quote = _latest_close_and_change(rows)
+            indices.append({"name": name, "symbol": ticker, **quote} if quote else {
+                "name": name, "symbol": ticker, "error": "No recent index data"
+            })
+        except Exception as exc:
+            indices.append({"name": name, "symbol": ticker, "error": str(exc)[:180]})
     result = {
         "indices": indices,
-        "provider": "Yahoo Finance via yfinance",
+        "provider": "Yahoo Finance Chart API",
         "delayed": True,
         "asOf": datetime.now(timezone.utc).isoformat(),
     }
@@ -205,48 +273,45 @@ def _score_stock(symbol, frame):
     }
 
 
+def _recommendation_for_symbol(symbol):
+    ticker = f"{symbol}.NS"
+    payload = _fetch_yahoo_chart(ticker, "1y", "1d")
+    _, rows = _chart_rows(payload)
+    if len(rows) < 60:
+        return None
+    frame = pd.DataFrame(rows)
+    frame["Date"] = pd.to_datetime(frame["time"])
+    frame = frame.set_index("Date")
+    frame = frame.rename(columns={"close": "Close", "volume": "Volume"})
+    return _score_stock(symbol, frame)
+
+
 def get_stock_recommendations():
     if _RECOMMENDATION_CACHE["value"] is not None and time.time() - _RECOMMENDATION_CACHE["at"] < 900:
         return _RECOMMENDATION_CACHE["value"]
-    import yfinance as yf
-
-    tickers = [f"{symbol}.NS" for symbol in _RECOMMENDATION_UNIVERSE]
-    try:
-        data = yf.download(
-            tickers,
-            period="1y",
-            interval="1d",
-            auto_adjust=True,
-            group_by="ticker",
-            progress=False,
-            threads=True,
-        )
-    except Exception:
-        data = pd.DataFrame()
     recommendations = []
-    if not data.empty:
-        for symbol, ticker in zip(_RECOMMENDATION_UNIVERSE, tickers):
+    errors = []
+    # Limit parallel requests to avoid hammering Yahoo Finance.
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = {executor.submit(_recommendation_for_symbol, symbol): symbol for symbol in _RECOMMENDATION_UNIVERSE}
+        for future in as_completed(futures):
+            symbol = futures[future]
             try:
-                if isinstance(data.columns, pd.MultiIndex) and ticker in data.columns.get_level_values(0):
-                    frame = data[ticker]
-                elif isinstance(data.columns, pd.MultiIndex) and ticker in data.columns.get_level_values(1):
-                    frame = data.xs(ticker, axis=1, level=1)
-                else:
-                    frame = pd.DataFrame()
-                item = _score_stock(symbol, frame)
+                item = future.result()
                 if item:
                     recommendations.append(item)
-            except (KeyError, TypeError, ValueError, IndexError):
-                continue
+            except Exception as exc:
+                errors.append(f"{symbol}: {str(exc)[:100]}")
     recommendations.sort(key=lambda item: (item["score"], item["momentum3m"]), reverse=True)
     result = {
         "recommendations": recommendations[:8],
         "universeSize": len(_RECOMMENDATION_UNIVERSE),
-        "dataAvailable": not data.empty,
-        "provider": "Yahoo Finance via yfinance",
+        "dataAvailable": bool(recommendations),
+        "provider": "Yahoo Finance Chart API",
         "delayed": True,
         "method": "Rules-based technical screen: trend, momentum, RSI and relative volume",
         "disclaimer": "Screening signals are educational research, not personalized financial advice or a buy/sell instruction.",
+        "errors": errors[:3],
     }
     _RECOMMENDATION_CACHE.update({"at": time.time(), "value": result})
     return result
