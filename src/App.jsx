@@ -3,6 +3,7 @@ import { createChart, CandlestickSeries, HistogramSeries, LineSeries } from 'lig
 import { INDIA_STOCKS, TIMEFRAMES, fromYahooSearch, toYahooSymbol, parseChartPayload } from './lib/market.js';
 import { ema, rsi, vwap } from './lib/indicators.js';
 import { analyzeStock, makeTradePlan } from './lib/analysis.js';
+import { getSmartMoneyContext, backtestSmartMoney } from './lib/smart-money.js';
 
 const money = (n) => Number.isFinite(n) ? '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
 const get = async (url) => { const response = await fetch(url); const body = await response.json(); if (!response.ok) throw new Error(body?.error || body?.chart?.error?.description || 'Market data request failed'); return body; };
@@ -28,6 +29,8 @@ export default function App() {
   const chartHost = useRef(null);
   const analysis = useMemo(() => candles.length ? analyzeStock(candles) : null, [candles]);
   const plan = useMemo(() => candles.length ? makeTradePlan(candles) : null, [candles]);
+  const smartMoney = useMemo(() => getSmartMoneyContext(candles), [candles]);
+  const backtest = useMemo(() => backtestSmartMoney(candles), [candles]);
 
   useEffect(() => { localStorage.setItem('stocklab-watchlist', JSON.stringify(watchlist)); }, [watchlist]);
   useEffect(() => { localStorage.setItem('stocklab-paper-orders', JSON.stringify(paperOrders)); }, [paperOrders]);
@@ -147,6 +150,18 @@ export default function App() {
             <div className="levels"><Level label="Entry reference" value={plan?.entry}/><Level label="Stop loss" value={plan?.stop}/><Level label="Target 1" value={plan?.target1}/><Level label="Target 2" value={plan?.target2}/></div>
           </section>
         </div>
+        <div className="two-col">
+          <section className="panel"><h3>Smart Money context</h3>
+            <div className="level"><span>Liquidity sweep</span><b>{smartMoney.sweep ? smartMoney.sweep.direction : 'Not detected'}</b></div>
+            <div className="level"><span>Bullish FVG</span><b>{smartMoney.bullishFvg ? money((smartMoney.bullishFvg.low+smartMoney.bullishFvg.high)/2) : '—'}</b></div>
+            <div className="level"><span>Bearish FVG</span><b>{smartMoney.bearishFvg ? money((smartMoney.bearishFvg.low+smartMoney.bearishFvg.high)/2) : '—'}</b></div>
+            <div className="level"><span>Current setup</span><b>{smartMoney.longSignal?'Bullish':smartMoney.shortSignal?'Bearish':'No confirmation'}</b></div>
+          </section>
+          <section className="panel"><h3>Historical strategy test</h3>
+            <div className="levels"><Level label="Closed trades" value={backtest.trades}/><Level label="Win rate" value={backtest.trades?backtest.winRate.toFixed(1)+'%':'—'}/><Level label="Net R" value={backtest.trades?backtest.netR.toFixed(2)+'R':'—'}/><Level label="Expectancy" value={backtest.trades?backtest.expectancy.toFixed(2)+'R':'—'}/></div>
+            <p className="muted">Rule-based test on currently loaded candles. Ambiguous exits and transaction costs are excluded.</p>
+          </section>
+        </div>
         <section className="panel"><div className="panel-head"><h3>Watchlist</h3><button onClick={()=>addWatch()} className="secondary">+ Add {stock.symbol}</button></div>
           {watchlist.length===0?<p className="muted">Your saved NSE/BSE stocks will appear here.</p>:<div className="watchlist">{watchlist.map(x=><button key={x.yahooSymbol} onClick={()=>chooseStock(x)}><b>{x.symbol}</b><span>{x.name} · {x.exchange}</span></button>)}</div>}
         </section>
@@ -156,6 +171,10 @@ export default function App() {
         <div className="timeframes">{Object.keys(TIMEFRAMES).map(k=><button key={k} className={timeframe===k?'selected':''} onClick={()=>setTimeframe(k)}>{k}</button>)}</div>
         <div className="panel chart-panel"><div className="chart-labels"><span>Price · EMA 9 / EMA 21 · Volume</span><span>{meta.exchangeName || stock.exchange} · {meta.exchangeTimezoneName || 'Asia/Kolkata'}</span></div><div ref={chartHost} className="chart" />{loading&&<div className="chart-loading">Loading candles…</div>}</div>
         <div className="metrics compact"><Metric label="RSI 14" value={latestRsi?.toFixed(1)||'—'}/><Metric label="VWAP" value={money(latestVwap)}/><Metric label="ATR 14" value={money(analysis?.atr)}/><Metric label="Signal" value={analysis?.signal||'—'}/></div>
+        <section className="panel"><h3>Smart Money signals</h3>
+          <div className="levels"><Level label="Setup" value={smartMoney.longSignal?'Bullish':smartMoney.shortSignal?'Bearish':'No confirmed setup'}/><Level label="Liquidity sweep" value={smartMoney.sweep?.direction || 'None detected'}/></div>
+          <p className="muted">FVG and order-block zones are heuristic price-action context. Confirm with price action and risk controls.</p>
+        </section>
         <div className="two-col"><section className="panel"><h3>Support</h3>{analysis?.levels.supports.slice(0,4).map((x,i)=><Level key={i} label={`Level ${i+1} · ${x.touches} touches`} value={x.price}/>)}</section><section className="panel"><h3>Resistance</h3>{analysis?.levels.resistances.slice(0,4).map((x,i)=><Level key={i} label={`Level ${i+1} · ${x.touches} touches`} value={x.price}/>)}</section></div>
       </section>}
       {tab==='scanner' && <section><div className="panel-head"><div><h2>NSE/BSE stock scanner</h2><p className="muted">Scans a curated liquid-stock universe using EMA trend, RSI and support/resistance context.</p></div><button onClick={runScanner} disabled={scannerBusy}>{scannerBusy?'Scanning…':'Run scan'}</button></div>
