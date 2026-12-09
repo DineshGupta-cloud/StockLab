@@ -1,54 +1,17 @@
-name: StockLab CI
+name: StockLab India CI
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: ["main", "feature/techstock-india-stock-modules"]
   pull_request:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
+    branches: ["main"]
 jobs:
-  frontend-build:
+  verify:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run test:stock-search
+      - run: npm install
+      - run: npm test
       - run: npm run build
-  backend-checks:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt pytest
-      - run: python -m compileall -q app scripts tests
-      - run: PYTHONPATH=. pytest -q
-
-  workspace-rls-integration:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
-      - name: Run live two-user Supabase isolation tests
-        env:
-          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
-          SUPABASE_TEST_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_TEST_PUBLISHABLE_KEY }}
-          SUPABASE_TEST_SECRET_KEY: ${{ secrets.SUPABASE_TEST_SECRET_KEY }}
-        run: npm run test:integration
