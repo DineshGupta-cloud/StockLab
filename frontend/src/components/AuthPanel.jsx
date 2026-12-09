@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LogIn, LogOut, UserRound, X } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-export default function AuthPanel() {
+export default function AuthPanel({ onSessionChange }) {
   const [session, setSession] = useState(null);
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
@@ -20,10 +20,12 @@ export default function AuthPanel() {
       if (!mounted) return;
       if (sessionError) setError(sessionError.message);
       setSession(data.session);
+      onSessionChange?.(data.session);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
+      onSessionChange?.(nextSession);
       if (event === "PASSWORD_RECOVERY") {
         setMode("reset");
         setOpen(true);
@@ -34,7 +36,7 @@ export default function AuthPanel() {
       mounted = false;
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [onSessionChange]);
 
   const submit = async event => {
     event.preventDefault();
