@@ -20,13 +20,17 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Frontend (Node.js 20+), in a second terminal:
+Frontend (Node.js 22+), in a second terminal:
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 Open http://localhost:5173.
+
+## Authentication setup (development)
+
+StockLab supports Supabase email/password sign-up, sign-in, sign-out and password-reset email flow. See [`docs/auth-setup.md`](docs/auth-setup.md) before enabling it locally. Use the Tokyo development Supabase project and its publishable key only. Do not commit `.env.local` or any secret/service-role key. User profiles and RLS-backed application tables are a separate migration step and are not yet enabled.
 
 ## Deployment
 
