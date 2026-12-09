@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+import time
+
 import pandas as pd
 
 STOCKS = [
@@ -79,10 +82,6 @@ def get_history(symbol: str, period: str = "6mo", interval: str = "1d"):
 
 # Indicative index snapshot and transparent, rules-based stock screening.
 # Yahoo Finance data can be delayed or incomplete; never treat this as an execution quote.
-from functools import lru_cache
-from datetime import datetime, timezone
-import time
-
 _INDEX_TICKERS = {"NIFTY 50": "^NSEI", "SENSEX": "^BSESN"}
 _RECOMMENDATION_UNIVERSE = [
     "RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY",
@@ -142,7 +141,10 @@ def _rsi(series, window=14):
     gains = delta.clip(lower=0).rolling(window).mean()
     losses = -delta.clip(upper=0).rolling(window).mean()
     relative_strength = gains / losses.replace(0, float("nan"))
-    return 100 - (100 / (1 + relative_strength))
+    result = 100 - (100 / (1 + relative_strength))
+    result = result.mask((losses == 0) & (gains > 0), 100)
+    result = result.mask((losses == 0) & (gains == 0), 50)
+    return result
 
 
 def _score_stock(symbol, frame):
@@ -225,7 +227,12 @@ def get_stock_recommendations():
     if not data.empty:
         for symbol, ticker in zip(_RECOMMENDATION_UNIVERSE, tickers):
             try:
-                frame = data[ticker] if isinstance(data.columns, pd.MultiIndex) and ticker in data.columns.get_level_values(0) else pd.DataFrame()
+                if isinstance(data.columns, pd.MultiIndex) and ticker in data.columns.get_level_values(0):
+                    frame = data[ticker]
+                elif isinstance(data.columns, pd.MultiIndex) and ticker in data.columns.get_level_values(1):
+                    frame = data.xs(ticker, axis=1, level=1)
+                else:
+                    frame = pd.DataFrame()
                 item = _score_stock(symbol, frame)
                 if item:
                     recommendations.append(item)
@@ -235,6 +242,7 @@ def get_stock_recommendations():
     result = {
         "recommendations": recommendations[:8],
         "universeSize": len(_RECOMMENDATION_UNIVERSE),
+        "dataAvailable": not data.empty,
         "provider": "Yahoo Finance via yfinance",
         "delayed": True,
         "method": "Rules-based technical screen: trend, momentum, RSI and relative volume",
