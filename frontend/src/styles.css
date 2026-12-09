@@ -91,3 +91,7 @@
 .quote-detail-grid b{color:#c8d9e9;font-size:10px}
 @media(max-width:900px){.recommendation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.market-index-grid{gap:7px}.market-index-card{padding:10px}.market-index-card>strong{font-size:18px}.recommendation-grid{grid-template-columns:1fr}.recommendation-heading{gap:8px}.chart-panel-heading{display:grid}.chart-controls{justify-items:start;width:100%}.chart-controls .periods{justify-content:flex-start}.quote-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.chart-panel .chart-wrap{height:auto;min-height:0;display:flex;flex-direction:column}
+.price-chart-area{height:255px;min-height:200px;width:100%}
+@media(max-width:650px){.price-chart-area{height:205px}}
