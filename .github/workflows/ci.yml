@@ -20,6 +20,29 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build
+  frontend-pr-preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Build PR preview
+        working-directory: frontend
+        run: npm run build
+      - name: Upload preview build
+        uses: actions/upload-artifact@v4
+        with:
+          name: stocklab-pr-${{ github.event.pull_request.number }}-preview
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
   backend-checks:
     runs-on: ubuntu-latest
     defaults:
