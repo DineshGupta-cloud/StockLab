@@ -99,6 +99,20 @@ export async function searchStocks(query = "") {
     .map(item => item.stock);
 }
 
+export async function getMarketOverview() {
+  const response = await fetch(`${API_BASE_URL}/api/market/overview`, {
+    signal: AbortSignal.timeout(45000)
+  });
+  return readApiResponse(response);
+}
+
+export async function getStockRecommendations() {
+  const response = await fetch(`${API_BASE_URL}/api/stocks/recommendations`, {
+    signal: AbortSignal.timeout(60000)
+  });
+  return readApiResponse(response);
+}
+
 export async function getStockHistory(symbol, period = "6mo", interval = "1d") {
   const response = await fetch(
     `${API_BASE_URL}/api/stocks/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}`,

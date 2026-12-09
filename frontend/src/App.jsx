@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, BarChart3, Bell, Bookmark, Search, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Bell, Bookmark, Search, TrendingUp, RefreshCw } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { getPopularStocks, getRecentStocks, getStockHistory, getStocksByCategory, searchStocks, STARTER_STOCKS, STOCK_CATEGORIES } from "./api";
+import { getMarketOverview, getPopularStocks, getRecentStocks, getStockHistory, getStockRecommendations, getStocksByCategory, searchStocks, STARTER_STOCKS, STOCK_CATEGORIES } from "./api";
 import AuthPanel from "./components/AuthPanel";
 import WorkspacePanel from "./components/WorkspacePanel";
 
@@ -35,7 +35,14 @@ export default function App() {
     return STARTER_STOCKS.some(stock => stock.symbol === stored) ? stored : "RELIANCE";
   });
   const [period, setPeriod] = useState("6mo");
+  const [interval, setInterval] = useState("1d");
   const [stock, setStock] = useState(null);
+  const [market, setMarket] = useState(null);
+  const [marketError, setMarketError] = useState("");
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationMeta, setRecommendationMeta] = useState(null);
+  const [recommendationError, setRecommendationError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,14 +62,30 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    getMarketOverview()
+      .then(data => { if (active) { setMarket(data); setMarketError(""); } })
+      .catch(err => { if (active) setMarketError(err.message); });
+    return () => { active = false; };
+  }, [refreshKey]);
+
+  useEffect(() => {
+    let active = true;
+    getStockRecommendations()
+      .then(data => { if (active) { setRecommendations(data.recommendations || []); setRecommendationMeta(data); setRecommendationError(""); } })
+      .catch(err => { if (active) setRecommendationError(err.message); });
+    return () => { active = false; };
+  }, [refreshKey]);
+
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError("");
     setStock(null);
-    getStockHistory(selected, period).then(data => active && setStock(data))
+    getStockHistory(selected, period, interval).then(data => active && setStock(data))
       .catch(err => { if (active) { setStock(null); setError(err.message); } })
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [selected, period]);
+  }, [selected, period, interval]);
 
   const chartData = useMemo(() => (stock?.history || []).map(row => ({
     ...row, label: new Date(row.time).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
@@ -126,6 +149,17 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><AuthPanel onSessionChange={setSession}/><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
       <section className="welcome"><div><h2>Research with clarity.</h2><p>Your stock analysis workspace, built around Indian equities.</p></div><span className="muted">Data may be delayed</span></section>
+      <section className="market-strip" aria-label="Indian market indices">
+        <div className="market-strip-heading"><div><div className="eyebrow">MARKET PULSE</div><h2>Indian market snapshot</h2></div><button className="refresh-button" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={13}/> Refresh</button></div>
+        <div className="market-index-grid">
+          {["NIFTY 50", "SENSEX"].map(name => {
+            const item = market?.indices?.find(index => index.name === name);
+            const up = (item?.change ?? 0) >= 0;
+            return <div className="panel market-index-card" key={name}><span>{name}</span>{item?.value != null ? <><strong>{fmt(item.value)}</strong><small className={up ? "positive" : "negative"}>{up ? "+" : ""}{fmt(item.change)} ({item.changePercent}%)</small><small className="market-asof">As of {item.time}</small></> : <><strong>—</strong><small>{item?.error || (marketError ? "Data unavailable" : "Loading index…")}</small></>}</div>;
+          })}
+        </div>
+        <div className="market-source-note">Source: {market?.provider || "Yahoo Finance"} · Indicative and delayed, not a real-time exchange feed.</div>
+      </section>
       <section className="public-stock-search" aria-label="Stock selector">
         <label htmlFor="public-stock-search">Find a stock</label>
         <div className="public-search-control">
@@ -154,11 +188,27 @@ export default function App() {
         <Metric title="Previous session change" value={stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : "—"} note="Compared with prior candle" tone={stock ? (positive?"positive":"negative") : ""}/>
         <Metric title="Watchlist" value={watchlistCount} note={session ? "Stocks in selected list" : "Sign in to save stocks"}/>
       </section>
+      <section className="panel recommendations-panel">
+        <div className="panel-head recommendation-heading"><div><div className="eyebrow">RULES-BASED STOCK IDEAS</div><h3>Stock recommendations</h3><p>Screened by price trend, 3-month momentum, RSI and relative volume.</p></div><button className="refresh-button" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={13}/> Refresh screen</button></div>
+        {recommendationError ? <div className="recommendation-empty"><b>Recommendations unavailable</b><span>{recommendationError}</span><small>Market-data API may be sleeping or rate-limited. Retry in a moment.</small></div> : recommendations.length ? <div className="recommendation-grid">
+          {recommendations.slice(0, 6).map((item, index) => <article className="recommendation-card" key={item.symbol}>
+            <div className="recommendation-top"><span className="recommendation-rank">#{index + 1}</span><span className={item.signal === "Positive setup" ? "signal-positive" : item.signal === "Watch" ? "signal-watch" : "signal-weak"}>{item.signal}</span></div>
+            <div className="recommendation-stock"><strong>{item.symbol}</strong><span className={(item.changePercent ?? 0) >= 0 ? "positive" : "negative"}>{(item.changePercent ?? 0) >= 0 ? "+" : ""}{fmt(item.changePercent ?? 0)}%</span></div>
+            <div className="recommendation-score"><span>Technical score</span><strong>{item.score}/100</strong></div>
+            <div className="score-track"><i style={{width: `${item.score}%`}}/></div>
+            <div className="recommendation-stats"><span>RSI(14) <b>{item.rsi14 ?? "—"}</b></span><span>3M momentum <b>{fmt(item.momentum3m)}%</b></span></div>
+            <ul>{(item.reasons || []).slice(0, 3).map(reason => <li key={reason}>{reason}</li>)}</ul>
+            <button className="view-stock-button" onClick={() => choose(item.symbol)}>View stock chart <TrendingUp size={13}/></button>
+          </article>)}
+        </div> : <div className="recommendation-empty">{recommendationMeta?.dataAvailable === false ? "Market data is currently unavailable for screening. Please retry shortly." : recommendationMeta ? "No stocks passed the current data-quality and screening rules." : "Loading stock screening results…"}</div>}
+        <div className="recommendation-disclaimer">{recommendationMeta?.method || "Rules-based technical screen"} · {recommendationMeta?.provider || "Yahoo Finance"} · {recommendationMeta?.disclaimer || "Educational screening only; not personalized investment advice."}</div>
+      </section>
       <div className="content-grid">
         <section className="panel chart-panel">
-          <div className="panel-head"><div><div className="eyebrow">PRICE PERFORMANCE</div><h3>{selected} <span className="tag">NSE</span></h3></div><div className="periods">{["1mo","3mo","6mo","1y","2y"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p.toUpperCase()}</button>)}</div></div>
-          {loading ? <div className="state">Loading historical prices…</div> : error ? <div className="state error"><b>Market data unavailable</b><p>{error}</p><small>Stock search still works. Check the market-data API and retry.</small></div> : <div className="chart-wrap"><div className="chart-summary"><strong>₹{stock ? fmt(stock.latest.close) : "—"}</strong><span className={positive?"positive":"negative"}>{stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : ""}</span></div><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:18,right:8,left:0,bottom:0}}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.24}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3c" vertical={false}/><XAxis dataKey="label" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} minTickGap={35}/><YAxis domain={["auto","auto"]} orientation="right" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} width={58} tickFormatter={v=>`₹${v}`}/><Tooltip contentStyle={{background:"#101a2a",border:"1px solid #29364a",borderRadius:10,color:"#e8eef7"}} formatter={v=>[`₹${fmt(v)}`,"Close"]}/><Area type="monotone" dataKey="close" stroke="#38bdf8" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div>}
-          <div className="chart-foot"><span>Source: {stock?.provider || "Yahoo Finance"}</span><span>Historical close prices · INR</span></div>
+          <div className="panel-head chart-panel-heading"><div><div className="eyebrow">PRICE PERFORMANCE</div><h3>{selected} <span className="tag">NSE</span></h3></div><div className="chart-controls"><div className="periods" aria-label="Chart time range">{["1mo","3mo","6mo","1y","2y","5y","max"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p.toUpperCase()}</button>)}</div><div className="periods interval-controls" aria-label="Chart candle interval">{[{value:"1d",label:"Daily"},{value:"1wk",label:"Weekly"},{value:"1mo",label:"Monthly"}].map(item=><button key={item.value} className={interval===item.value?"selected":""} onClick={()=>setInterval(item.value)}>{item.label}</button>)}</div></div></div>
+          {loading ? <div className="state">Loading historical prices…</div> : error ? <div className="state error"><b>Market data unavailable</b><p>{error}</p><small>Stock search still works. Check the market-data API and retry.</small></div> : <div className="chart-wrap"><div className="chart-summary"><strong>₹{stock ? fmt(stock.latest.close) : "—"}</strong><span className={positive?"positive":"negative"}>{stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : ""}</span></div>
+            {stock && <div className="quote-detail-grid"><div><span>Open</span><b>₹{fmt(stock.latest.open)}</b></div><div><span>High</span><b>₹{fmt(stock.latest.high)}</b></div><div><span>Low</span><b>₹{fmt(stock.latest.low)}</b></div><div><span>Volume</span><b>{fmt(stock.latest.volume)}</b></div></div>}<div className="price-chart-area"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:18,right:8,left:0,bottom:0}}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.24}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3c" vertical={false}/><XAxis dataKey="label" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} minTickGap={35}/><YAxis domain={["auto","auto"]} orientation="right" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} width={58} tickFormatter={v=>`₹${v}`}/><Tooltip contentStyle={{background:"#101a2a",border:"1px solid #29364a",borderRadius:10,color:"#e8eef7"}} formatter={v=>[`₹${fmt(v)}`,"Close"]}/><Area type="monotone" dataKey="close" stroke="#38bdf8" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div></div>}
+          <div className="chart-foot"><span>Source: {stock?.provider || "Yahoo Finance"}</span><span>{interval === "1d" ? "Daily" : interval === "1wk" ? "Weekly" : "Monthly"} candles · INR · {period.toUpperCase()}</span></div>
         </section>
         <WorkspacePanel key={session?.user?.id || "guest"} session={session} query={query} setQuery={setQuery} results={results} onChoose={choose} onWatchlistCountChange={setWatchlistCount}/>
       </div>
