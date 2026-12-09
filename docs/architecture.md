@@ -11,7 +11,7 @@ StockLab is an Indian-equities research, analysis and paper-trading workspace fo
 - Starter NSE stock search, historical OHLCV, browser-local watchlist and market snapshot workflow.
 - GitHub Actions CI and GitHub Pages frontend deployment.
 - Render blueprint for the API.
-- No application database tables or authentication are implemented yet.
+- On the original `main` baseline, no application tables or authentication existed; the `feature/supabase-foundation` branch now contains Supabase Auth integration and the first profile/RLS migration.
 - Market data is indicative and may be delayed, incomplete, rate-limited or unavailable.
 
 ## Target architecture
@@ -54,6 +54,15 @@ A modular monolith is the preferred first production architecture. Do not split 
 - `common`: configuration, logging, error handling and security utilities.
 
 ## Identity, roles and data isolation
+
+### Implemented in Tokyo development
+
+- `public.profiles` references `auth.users(id)` and is protected by RLS.
+- Signup trigger creates a profile with the database-controlled `USER` default.
+- Authenticated clients can select their own profile and update only `display_name`; they cannot insert/delete profiles or change roles.
+- The role constraint allows `USER` and `ADMIN`; `ADMIN` assignment is reserved for trusted database administrators.
+- Migration `20261209041241_profiles_and_rls` is applied to the Tokyo development project only. Mumbai production is unchanged.
+
 
 Roles:
 - `GUEST`: public landing and registration only.
