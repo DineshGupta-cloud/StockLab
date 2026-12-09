@@ -1,11 +1,10 @@
 name: Generate User Workspace Migration
 
 on:
-  push:
+  pull_request:
     branches:
-      - feature/supabase-foundation
-    paths:
-      - .github/workflows/generate-user-workspace-migration.yml
+      - main
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
