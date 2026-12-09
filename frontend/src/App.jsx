@@ -48,6 +48,19 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><AuthPanel onSessionChange={setSession}/><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
       <section className="welcome"><div><h2>Research with clarity.</h2><p>Your stock analysis workspace, built around Indian equities.</p></div><span className="muted">Data may be delayed</span></section>
+      <section className="public-stock-search" aria-label="Stock selector">
+        <label htmlFor="public-stock-search">Find a stock</label>
+        <div className="public-search-control">
+          <Search size={17}/>
+          <input id="public-stock-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by company name or symbol (e.g. TCS, Reliance, HDFC Bank)" autoComplete="off"/>
+          {query && <button type="button" onClick={() => { setQuery(""); setResults([]); }} aria-label="Clear stock search">Clear</button>}
+        </div>
+        {query.trim() && <div className="public-search-results">
+          {results.length ? results.map(item => <button type="button" key={item.symbol} onClick={() => choose(item.symbol)}>
+            <span><b>{item.symbol}</b><small>{item.name}</small></span><span className="tag">{item.exchange || "NSE"}</span>
+          </button>) : <p>No matching stock found in the available starter list.</p>}
+        </div>}
+      </section>
       <section className="metrics">
         <Metric title="Selected stock" value={stock?.symbol?.replace(".NS","").replace(".BO","") || selected} note="NSE · Equity"/>
         <Metric title="Last available close" value={stock ? `₹${fmt(stock.latest.close)}` : "—"} note={stock?.latest?.time || "Waiting for data"}/>
