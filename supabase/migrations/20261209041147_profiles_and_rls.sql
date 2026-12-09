@@ -79,7 +79,7 @@ begin
     if requested_name is null or requested_name = '' then
         requested_name :=
             pg_catalog.left(
-                pg_catalog.split_part(pg_catalog.coalesce(new.email, ''), '@', 1),
+                pg_catalog.split_part(coalesce(new.email, ''), '@', 1),
                 80
             );
     end if;
@@ -87,7 +87,7 @@ begin
     insert into public.profiles (id, display_name)
     values (
         new.id,
-        pg_catalog.coalesce(nullif(requested_name, ''), 'StockLab user')
+        coalesce(nullif(requested_name, ''), 'StockLab user')
     );
 
     return new;
