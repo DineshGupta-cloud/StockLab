@@ -101,14 +101,14 @@ export async function searchStocks(query = "") {
 
 export async function getMarketOverview() {
   const response = await fetch(`${API_BASE_URL}/api/market/overview`, {
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(45000)
   });
   return readApiResponse(response);
 }
 
 export async function getStockRecommendations() {
   const response = await fetch(`${API_BASE_URL}/api/stocks/recommendations`, {
-    signal: AbortSignal.timeout(25000)
+    signal: AbortSignal.timeout(60000)
   });
   return readApiResponse(response);
 }
