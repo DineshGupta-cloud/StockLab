@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import get_current_user
-from app.market_data import get_history, search_stocks
+from app.market_data import get_history, get_market_overview, get_stock_recommendations, search_stocks
 
 app = FastAPI(title="StockLab API", version="0.1.0")
 
@@ -37,6 +37,16 @@ def health():
 @app.get("/api/stocks/search")
 def stock_search(q: str = Query(default="", max_length=60)):
     return {"results": search_stocks(q)}
+
+
+@app.get("/api/market/overview")
+def market_overview():
+    return get_market_overview()
+
+
+@app.get("/api/stocks/recommendations")
+def stock_recommendations():
+    return get_stock_recommendations()
 
 
 @app.get("/api/stocks/{symbol}/history")
