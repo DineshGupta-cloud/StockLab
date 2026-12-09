@@ -3,24 +3,21 @@ import { Activity, BarChart3, Bell, Bookmark, ChevronDown, Search, TrendingDown,
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getStockHistory, searchStocks } from "./api";
 import AuthPanel from "./components/AuthPanel";
+import WorkspacePanel from "./components/WorkspacePanel";
 
-const initialWatchlist = ["RELIANCE", "TCS", "HDFCBANK", "INFY"];
 const fmt = n => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
 
 export default function App() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
-  const [watchlist, setWatchlist] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("stocklab-watchlist")) || initialWatchlist; }
-    catch { return initialWatchlist; }
-  });
+  const [session, setSession] = useState(null);
+  const [watchlistCount, setWatchlistCount] = useState(0);
   const [selected, setSelected] = useState("RELIANCE");
   const [period, setPeriod] = useState("6mo");
   const [stock, setStock] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => localStorage.setItem("stocklab-watchlist", JSON.stringify(watchlist)), [watchlist]);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => searchStocks(query).then(data => active && setResults(data)).catch(() => active && setResults([])), 180);
@@ -40,7 +37,6 @@ export default function App() {
   })), [stock]);
   const positive = (stock?.change ?? 0) >= 0;
   const choose = symbol => { setSelected(symbol); setQuery(""); setResults([]); };
-  const addToWatchlist = symbol => setWatchlist(old => old.includes(symbol) ? old : [...old, symbol]);
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -50,13 +46,13 @@ export default function App() {
       <div className="sidebar-bottom"><span className="live-dot"/> <span>Yahoo Finance · delayed</span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><AuthPanel/><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
+      <header className="topbar"><div><div className="eyebrow">INDIAN EQUITY MARKETS</div><h1>Market overview</h1></div><div className="top-actions"><AuthPanel onSessionChange={setSession}/><span className="market-pill"><i/> NSE / BSE</span><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button></div></header>
       <section className="welcome"><div><h2>Research with clarity.</h2><p>Your stock analysis workspace, built around Indian equities.</p></div><span className="muted">Data may be delayed</span></section>
       <section className="metrics">
         <Metric title="Selected stock" value={stock?.symbol?.replace(".NS","").replace(".BO","") || selected} note="NSE · Equity"/>
         <Metric title="Last available close" value={stock ? `₹${fmt(stock.latest.close)}` : "—"} note={stock?.latest?.time || "Waiting for data"}/>
         <Metric title="Previous session change" value={stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : "—"} note="Compared with prior candle" tone={stock ? (positive?"positive":"negative") : ""}/>
-        <Metric title="Watchlist" value={watchlist.length} note="Saved in this browser"/>
+        <Metric title="Watchlist" value={watchlistCount} note={session ? "Stocks in selected list" : "Sign in to save stocks"}/>
       </section>
       <div className="content-grid">
         <section className="panel chart-panel">
@@ -64,13 +60,7 @@ export default function App() {
           {loading ? <div className="state">Loading historical prices…</div> : error ? <div className="state error"><b>Market data unavailable</b><p>{error}</p><small>Check API deployment and retry.</small></div> : <div className="chart-wrap"><div className="chart-summary"><strong>₹{stock ? fmt(stock.latest.close) : "—"}</strong><span className={positive?"positive":"negative"}>{stock ? `${positive?"+":""}${fmt(stock.change)} (${stock.changePercent}%)` : ""}</span></div><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:18,right:8,left:0,bottom:0}}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.24}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#202b3c" vertical={false}/><XAxis dataKey="label" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} minTickGap={35}/><YAxis domain={["auto","auto"]} orientation="right" tick={{fill:"#78869b",fontSize:11}} axisLine={false} tickLine={false} width={58} tickFormatter={v=>`₹${v}`}/><Tooltip contentStyle={{background:"#101a2a",border:"1px solid #29364a",borderRadius:10,color:"#e8eef7"}} formatter={v=>[`₹${fmt(v)}`,"Close"]}/><Area type="monotone" dataKey="close" stroke="#38bdf8" strokeWidth={2} fill="url(#priceFill)" dot={false}/></AreaChart></ResponsiveContainer></div>}
           <div className="chart-foot"><span>Source: {stock?.provider || "Yahoo Finance"}</span><span>Historical close prices · INR</span></div>
         </section>
-        <section className="panel watch-panel">
-          <div className="panel-head"><div><div className="eyebrow">YOUR EQUITIES</div><h3>Watchlist</h3></div><span className="tag">{watchlist.length}</span></div>
-          <div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search NSE stocks…"/><ChevronDown size={15}/></div>
-          {query && <div className="search-results">{results.length ? results.map(item=><button key={item.symbol} onClick={()=>{choose(item.symbol);addToWatchlist(item.symbol)}}><span><b>{item.symbol}</b><small>{item.name}</small></span><span className="tag">{item.exchange}</span></button>) : <p>No matching stock in starter list.</p>}</div>}
-          <div className="watch-list">{watchlist.map(symbol=><button key={symbol} className={`watch-row ${selected===symbol?"watch-active":""}`} onClick={()=>choose(symbol)}><span className="stock-avatar">{symbol.slice(0,2)}</span><span><b>{symbol}</b><small>NSE · Equity</small></span><span className="push">↗</span></button>)}</div>
-          <p className="hint">Search a stock and select it to add it to your watchlist.</p>
-        </section>
+        <WorkspacePanel session={session} query={query} setQuery={setQuery} results={results} onChoose={choose} onWatchlistCountChange={setWatchlistCount}/>
       </div>
       <section className="feature-row"><div className="panel feature"><Activity/><div><small>NEXT MODULE</small><h3>Technical analysis</h3><p>EMA, RSI, VWAP, ATR and support/resistance tools.</p></div><span>PLANNED</span></div><div className="panel feature"><Search/><div><small>NEXT MODULE</small><h3>Stock scanner</h3><p>Filter stocks by trend, volume, momentum and rules.</p></div><span>PLANNED</span></div></section>
       <footer>StockLab is an educational research tool. Data may be delayed or inaccurate. Not investment advice.</footer>
