@@ -157,6 +157,7 @@ export default function WorkspacePanel({ session, query, setQuery, results, onCh
         .select("id,symbol,exchange,created_at").single();
       if (insertError) throw insertError;
       setItems(current => [...current, data]);
+      onWatchlistCountChange(items.length + 1);
       setNotice(`${symbol} added to ${selectedWatchlist?.name || "watchlist"}.`);
     });
   };
@@ -165,6 +166,7 @@ export default function WorkspacePanel({ session, query, setQuery, results, onCh
     const { error: deleteError } = await supabase.from("watchlist_items").delete().eq("id", item.id);
     if (deleteError) throw deleteError;
     setItems(current => current.filter(row => row.id !== item.id));
+    onWatchlistCountChange(Math.max(0, items.length - 1));
     setNotice(`${item.symbol} removed.`);
   });
 
