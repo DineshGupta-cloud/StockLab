@@ -158,7 +158,7 @@ export default function App() {
             <div className="level"><span>Current setup</span><b>{smartMoney.longSignal?'Bullish':smartMoney.shortSignal?'Bearish':'No confirmation'}</b></div>
           </section>
           <section className="panel"><h3>Historical strategy test</h3>
-            <div className="levels"><Level label="Closed trades" value={backtest.trades}/><Level label="Win rate" value={backtest.trades?backtest.winRate.toFixed(1)+'%':'—'}/><Level label="Net R" value={backtest.trades?backtest.netR.toFixed(2)+'R':'—'}/><Level label="Expectancy" value={backtest.trades?backtest.expectancy.toFixed(2)+'R':'—'}/></div>
+            <div className="levels"><div className="level"><span>Closed trades</span><b>{backtest.trades}</b></div><div className="level"><span>Win rate</span><b>{backtest.trades?backtest.winRate.toFixed(1)+'%':'—'}</b></div><div className="level"><span>Net R</span><b>{backtest.trades?backtest.netR.toFixed(2)+'R':'—'}</b></div><div className="level"><span>Expectancy</span><b>{backtest.trades?backtest.expectancy.toFixed(2)+'R':'—'}</b></div></div>
             <p className="muted">Rule-based test on currently loaded candles. Ambiguous exits and transaction costs are excluded.</p>
           </section>
         </div>
@@ -172,7 +172,7 @@ export default function App() {
         <div className="panel chart-panel"><div className="chart-labels"><span>Price · EMA 9 / EMA 21 · Volume</span><span>{meta.exchangeName || stock.exchange} · {meta.exchangeTimezoneName || 'Asia/Kolkata'}</span></div><div ref={chartHost} className="chart" />{loading&&<div className="chart-loading">Loading candles…</div>}</div>
         <div className="metrics compact"><Metric label="RSI 14" value={latestRsi?.toFixed(1)||'—'}/><Metric label="VWAP" value={money(latestVwap)}/><Metric label="ATR 14" value={money(analysis?.atr)}/><Metric label="Signal" value={analysis?.signal||'—'}/></div>
         <section className="panel"><h3>Smart Money signals</h3>
-          <div className="levels"><Level label="Setup" value={smartMoney.longSignal?'Bullish':smartMoney.shortSignal?'Bearish':'No confirmed setup'}/><Level label="Liquidity sweep" value={smartMoney.sweep?.direction || 'None detected'}/></div>
+          <div className="levels"><div className="level"><span>Setup</span><b>{smartMoney.longSignal?'Bullish':smartMoney.shortSignal?'Bearish':'No confirmed setup'}</b></div><div className="level"><span>Liquidity sweep</span><b>{smartMoney.sweep?.direction || 'None detected'}</b></div></div>
           <p className="muted">FVG and order-block zones are heuristic price-action context. Confirm with price action and risk controls.</p>
         </section>
         <div className="two-col"><section className="panel"><h3>Support</h3>{analysis?.levels.supports.slice(0,4).map((x,i)=><Level key={i} label={`Level ${i+1} · ${x.touches} touches`} value={x.price}/>)}</section><section className="panel"><h3>Resistance</h3>{analysis?.levels.resistances.slice(0,4).map((x,i)=><Level key={i} label={`Level ${i+1} · ${x.touches} touches`} value={x.price}/>)}</section></div>
