@@ -24,7 +24,10 @@ export default function App() {
   const [results, setResults] = useState(() => getPopularStocks());
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState("Popular");
-  const [recentSymbols, setRecentSymbols] = useState(() => readStoredValue(RECENT_KEY, []));
+  const [recentSymbols, setRecentSymbols] = useState(() => {
+    const saved = readStoredValue(RECENT_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
   const [session, setSession] = useState(null);
   const [watchlistCount, setWatchlistCount] = useState(0);
   const [selected, setSelected] = useState(() => {
