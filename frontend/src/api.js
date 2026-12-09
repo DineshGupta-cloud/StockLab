@@ -36,21 +36,20 @@ const STARTER_STOCKS = [
 ];
 
 export async function searchStocks(query = "") {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/stocks/search?q=${encodeURIComponent(query)}`);
-    const payload = await readApiResponse(response);
-    return payload.results;
-  } catch {
-    const normalized = query.trim().toLowerCase();
-    return STARTER_STOCKS.filter(stock =>
-      !normalized || stock.symbol.toLowerCase().includes(normalized) || stock.name.toLowerCase().includes(normalized)
-    ).slice(0, 15);
-  }
+  // Stock selection must not depend on the Render API: it can be cold-starting
+  // or temporarily unavailable while the static GitHub Pages frontend is live.
+  const normalized = query.trim().toLowerCase();
+  return STARTER_STOCKS.filter(stock =>
+    !normalized ||
+    stock.symbol.toLowerCase().includes(normalized) ||
+    stock.name.toLowerCase().includes(normalized)
+  ).slice(0, 15);
 }
 
 export async function getStockHistory(symbol, period = "6mo", interval = "1d") {
   const response = await fetch(
-    `${API_BASE_URL}/api/stocks/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}`
+    `${API_BASE_URL}/api/stocks/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}`,
+    { signal: AbortSignal.timeout(12000) }
   );
   return readApiResponse(response);
 }
