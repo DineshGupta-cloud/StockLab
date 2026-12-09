@@ -116,7 +116,7 @@ export async function getStockRecommendations() {
 export async function getStockHistory(symbol, period = "6mo", interval = "1d") {
   const response = await fetch(
     `${API_BASE_URL}/api/stocks/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}`,
-    { signal: AbortSignal.timeout(12000) }
+    { signal: AbortSignal.timeout(40000) }
   );
   return readApiResponse(response);
 }
