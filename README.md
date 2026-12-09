@@ -5,7 +5,9 @@ StockLab is an Indian equities research workspace for NSE/BSE stocks.
 ## Included in Stage 1
 - React + Vite dashboard
 - FastAPI market-data API
-- NSE stock search and historical OHLCV charts
+- NSE stock search and historical OHLCV charts with 1mo–max ranges and daily/weekly/monthly candles
+- NIFTY 50 and SENSEX indicative market snapshot
+- Explainable rules-based stock screening using trend, momentum, RSI and relative volume
 - Browser-local watchlist
 - GitHub Actions CI, Pages deployment and scheduled indicative quote snapshot
 - Render blueprint for the persistent FastAPI service
@@ -41,6 +43,10 @@ Deployment automation is configured in `.github/workflows/`; the backend test su
 4. Confirm the API's `CORS_ORIGINS` includes `https://dineshgupta-cloud.github.io`, then run **Deploy StockLab frontend**.
 
 GitHub Pages hosts only the static frontend. FastAPI needs a separate persistent host such as Render. The scheduled workflow refreshes an indicative snapshot every 30 minutes on weekdays around normal NSE hours; GitHub schedules are best-effort, not real-time.
+
+## Market data and stock screening
+
+The dashboard reads NIFTY 50 and SENSEX index snapshots and selected-stock OHLCV history from Yahoo Finance via yfinance. The recommendation screen evaluates a curated 15-stock NSE universe using technical rules (20/50/200-day trend where available, three-month momentum, RSI and relative volume). Results are ranked research signals, not personalized recommendations, guaranteed returns, or buy/sell instructions. Provider availability, coverage, delays and rate limits may affect the data. Market and recommendation responses are cached briefly by the API.
 
 ## Data disclaimer
 Quotes are sourced from Yahoo Finance via yfinance and may be delayed, incomplete, rate-limited or unavailable. This is an educational/paper-analysis tool, not an order-execution system or investment advice. Evaluate exchange-authorized data and licensing before production use.
