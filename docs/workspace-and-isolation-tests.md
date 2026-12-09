@@ -11,7 +11,7 @@ The frontend workspace uses the signed-in Supabase session and the existing owne
 
 ## Live two-user isolation test
 
-The test creates two temporary confirmed users through the Supabase Auth admin API, signs in as each user with separate publishable-key clients, checks profile/watchlist/portfolio isolation, and deletes both users in a `finally`-style test teardown.
+The test creates two temporary confirmed users through the Supabase Auth admin API, signs in as each user with separate publishable-key clients, and deletes both users in a test teardown. It checks cross-user SELECT/UPDATE/DELETE denial for profiles, watchlists, watchlist items and portfolios; rejects cross-owner watchlist-item insertion; verifies that new watchlists and portfolios inherit the authenticated user's ID; and confirms that clients cannot spoof `user_id`.
 
 Use a dedicated **development/test Supabase project**, never production. The project must already have the StockLab profile and workspace migrations applied.
 
