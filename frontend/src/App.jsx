@@ -38,15 +38,17 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    searchStocks(query).then(data => {
+    const loadResults = query.trim()
+      ? searchStocks(query)
+      : Promise.resolve(getStocksByCategory(activeCategory || "Popular"));
+    loadResults.then(data => {
       if (active) {
         setResults(data);
         setActiveIndex(0);
-        if (query.trim()) setActiveCategory("");
       }
     });
     return () => { active = false; };
-  }, [query]);
+  }, [query, activeCategory]);
 
   useEffect(() => {
     let active = true;
