@@ -1,52 +1,50 @@
-# StockLab
+# StockLab India
 
-StockLab is an Indian equities research workspace for NSE/BSE stocks.
+StockLab is a stock-only research workspace for **Indian NSE and BSE equities**. The application has no account login, Supabase database, Forex, crypto, options, or broker execution.
 
-## Included in Stage 1
-- React + Vite dashboard
-- FastAPI market-data API
-- NSE stock search and historical OHLCV charts with 1mo–max ranges and daily/weekly/monthly candles
-- NIFTY 50 and SENSEX indicative market snapshot
-- Explainable rules-based stock screening using trend, momentum, RSI and relative volume
-- Browser-local watchlist
-- GitHub Actions CI, Pages deployment and scheduled indicative quote snapshot
-- Render blueprint for the persistent FastAPI service
+## Features
+- Search Yahoo Finance for NSE (.NS) and BSE (.BO) listed equities.
+- Candlestick charts with 1m, 5m, 15m, 30m, 1h, daily, weekly and monthly timeframes.
+- EMA 9/21, RSI 14, ATR 14 and session VWAP.
+- Pivot-based support and resistance.
+- Rule-based technical recommendation and risk reference levels.
+- Curated liquid-stock scanner with trend, RSI and signal score.
+- Browser-local watchlist and simulated paper-order journal.
+
+## Data and limitations
+Yahoo Finance is the market-data source. Availability, intraday history, quote freshness and symbol coverage are controlled by Yahoo and may vary by symbol and timeframe. NSE/BSE listings that Yahoo does not resolve will be shown as unavailable; no missing quote is fabricated. Signals are educational heuristics, not probability estimates, investment advice or guaranteed trade recommendations. Paper orders are local simulations only.
 
 ## Run locally
-Backend (Python 3.10+):
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
+Requires Node.js 20+.
 
-Frontend (Node.js 22+), in a second terminal:
-```powershell
-cd frontend
-npm install
+```bash
+npm ci
 npm run dev
 ```
-Open http://localhost:5173.
 
-## Authentication setup (development)
+The Vite development server proxies `/api/yahoo` to the local API server. In a second terminal:
 
-StockLab supports Supabase email/password sign-up, sign-in, sign-out and password-reset email flow. See [`docs/auth-setup.md`](docs/auth-setup.md) before enabling it locally. Use the Tokyo development Supabase project and its publishable key only. Do not commit `.env.local` or any secret/service-role key. User profiles and RLS-backed application tables are a separate migration step and are not yet enabled.
+```bash
+npm start
+```
 
-## Deployment
+The API server listens on port 4000. The Vite frontend is available at the URL printed by Vite.
 
-Deployment automation is configured in `.github/workflows/`; the backend test suite and frontend production build run through GitHub Actions.
-1. In GitHub **Settings → Pages**, set the source to **GitHub Actions**.
-2. Deploy `render.yaml` from Render to create the FastAPI web service.
-3. Add repository Actions variable `VITE_API_BASE_URL` containing the Render service URL (for example `https://stocklab-api.onrender.com`, no trailing slash).
-4. Confirm the API's `CORS_ORIGINS` includes `https://dineshgupta-cloud.github.io`, then run **Deploy StockLab frontend**.
+## Build and run as one service
+```bash
+npm ci
+npm run build
+npm start
+```
 
-GitHub Pages hosts only the static frontend. FastAPI needs a separate persistent host such as Render. The scheduled workflow refreshes an indicative snapshot every 30 minutes on weekdays around normal NSE hours; GitHub schedules are best-effort, not real-time.
+Set `PORT` on the hosting platform if required. The Express service serves the built frontend and proxies the supported Yahoo Finance endpoints. A Dockerfile is included for container hosting. `GET /health` is the health check.
 
-## Market data and stock screening
+## Project layout
+- `src/lib/market.js`: Indian symbol handling, timeframe map and Yahoo candle parsing.
+- `src/lib/indicators.js`: EMA, RSI, ATR and VWAP.
+- `src/lib/analysis.js`: support/resistance, technical score and illustrative risk levels.
+- `server/index.js`: same-origin Yahoo Finance proxy with caching and request coalescing.
+- `test/`: deterministic unit tests.
 
-The dashboard reads NIFTY 50 and SENSEX index snapshots and selected-stock OHLCV history from the Yahoo Finance Chart API. The FastAPI service acts as the server-side proxy, following the TechStock reference pattern: browser-style request headers, short-lived response caching, and sharing identical in-flight requests. The recommendation screen evaluates a curated 15-stock NSE universe using technical rules (20/50/200-day trend where available, three-month momentum, RSI and relative volume). Results are ranked research signals, not personalized recommendations, guaranteed returns, or buy/sell instructions. Provider availability, coverage, delays and rate limits may affect the data. Market and recommendation responses are cached briefly by the API.
-
-## Data disclaimer
-Quotes are sourced from the Yahoo Finance Chart API through the StockLab backend proxy and may be delayed, incomplete, rate-limited or unavailable. This is an educational/paper-analysis tool, not an order-execution system or investment advice. Evaluate exchange-authorized data and licensing before production use.
+## Privacy
+Watchlists and simulated paper orders are stored in the current browser only. There is no sign-in and no cloud user workspace.
