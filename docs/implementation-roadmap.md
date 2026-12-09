@@ -22,13 +22,13 @@
 ## Phase 1 — Supabase foundation and authentication
 
 - [ ] Add pinned Supabase JavaScript client and committed lockfile.
-- [ ] Add environment validation and safe client initialization.
-- [ ] Add Supabase CLI configuration and generated migration history.
-- [ ] Create profile/role schema with least-privilege grants and RLS.
-- [ ] Implement registration, email verification, login, logout and password recovery.
-- [ ] Implement FastAPI bearer-token verification and authenticated request context.
-- [ ] Test invalid/expired tokens and cross-user isolation.
-- [ ] Keep admin provisioning separate from public registration.
+- [x] Add safe Supabase client initialization (environment validation improvements remain).
+- [x] Generate the first migration with the pinned Supabase CLI; align it with remote migration history.
+- [x] Create the profile/role schema with least-privilege grants and RLS in Tokyo development.
+- [x] Add frontend registration, email verification, login, logout and password recovery flows (provider configuration still required).
+- [x] Add FastAPI bearer-token verification and a verified current-user endpoint.
+- [ ] Execute backend JWT tests; [x] verify profile cross-user SELECT/UPDATE isolation against Tokyo development.
+- [x] Prevent users from assigning/updating roles through the client; trusted admin provisioning workflow remains.
 
 ## Phase 2 — User workspace
 
@@ -86,4 +86,4 @@
 
 Branch: `feature/supabase-foundation`
 
-First implementation target: Phase 1 foundation, starting with safe Supabase client/auth integration and a reviewed RLS-backed profile migration. The existing market dashboard remains the baseline and must continue to build and pass its current API tests.
+Completed in this slice: Supabase frontend auth foundation, FastAPI token verification foundation, and migration `20261209041241_profiles_and_rls` applied and verified in Tokyo development. The existing market dashboard remains the baseline. Frontend build and backend JWT tests still need execution; no successful CI run is claimed.
