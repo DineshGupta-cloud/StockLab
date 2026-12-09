@@ -1,6 +1,7 @@
+const VITE_ENV = import.meta.env || {};
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? "https://stocklab-api.onrender.com" : "")
+  VITE_ENV.VITE_API_BASE_URL ||
+  (VITE_ENV.PROD ? "https://stocklab-api.onrender.com" : "")
 ).replace(/\/$/, "");
 
 async function readApiResponse(response) {
