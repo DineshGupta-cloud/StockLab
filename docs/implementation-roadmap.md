@@ -36,10 +36,10 @@
 - [x] Create private `watchlists`, `watchlist_items` and `portfolios` tables with RLS enabled.
 - [x] Add ownership policies for SELECT, INSERT, UPDATE and DELETE, plus least-privilege column grants.
 - [x] Create default watchlist and INR 100,000 portfolio on signup; backfill existing accounts.
-- [ ] Replace browser-global watchlists with authenticated Supabase-backed watchlists in the UI.
-- [ ] Add profile/preferences and user settings UI.
-- [ ] Add portfolio creation and listing UI.
-- [ ] Run authenticated two-user integration tests for cross-user SELECT/INSERT/UPDATE/DELETE denial.
+- [x] Replace browser-global watchlists with authenticated Supabase-backed watchlists in the UI.
+- [x] Add profile display-name management UI (additional preferences remain planned).
+- [x] Add INR paper portfolio creation and listing UI.
+- [x] Add a live two-user integration test covering profile, watchlists, watchlist items and portfolios; [ ] execute it with Tokyo test credentials (CI currently skips because test secrets are not configured).
 
 ## Phase 3 — Market-data foundation
 
@@ -90,4 +90,4 @@
 
 Branch: `feature/supabase-foundation`
 
-Completed in this slice: Supabase frontend auth foundation, FastAPI token verification foundation, profile/RLS migration `20261209041241_profiles_and_rls`, and User Workspace schema migration `20261209042844_user_workspace` applied to Tokyo development. The three workspace tables have RLS enabled and four ownership policies each; least-privilege grants were checked. The security advisor reported no findings. The existing market dashboard remains unchanged. Workspace UI, authenticated two-user integration tests, frontend build, and backend JWT tests remain pending. Mumbai production and `main` were not changed.
+Completed in this slice: Supabase frontend auth foundation, FastAPI token verification foundation, profile/RLS migration `20261209041241_profiles_and_rls`, User Workspace schema migration `20261209042844_user_workspace`, and frontend profile/watchlist/portfolio UI. Watchlists now persist in Supabase rather than browser `localStorage`. The latest observed CI run (`48231363777`) passed the frontend production build and backend checks. The live two-user integration test is implemented but skipped in CI until the Tokyo development test URL, publishable key and server-side secret key are configured as GitHub Actions secrets. Mumbai production and `main` were not changed.
