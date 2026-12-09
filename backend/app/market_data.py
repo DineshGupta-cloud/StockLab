@@ -108,12 +108,13 @@ def _chart_rows(payload: dict) -> tuple[dict, list[dict]]:
     rows = []
     for index, timestamp in enumerate(timestamps):
         try:
+            volumes = quote.get("volume") or [0] * len(timestamps)
             values = {
                 "open": quote.get("open", [])[index],
                 "high": quote.get("high", [])[index],
                 "low": quote.get("low", [])[index],
                 "close": quote.get("close", [])[index],
-                "volume": (quote.get("volume") or [])[index],
+                "volume": volumes[index] if index < len(volumes) else 0,
             }
             if not all(value is not None and math.isfinite(float(value)) for value in values.values() if value is not None):
                 continue
