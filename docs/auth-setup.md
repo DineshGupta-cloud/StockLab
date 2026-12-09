@@ -26,7 +26,7 @@ The API now has an authenticated identity endpoint: `GET /api/v1/me`. It expects
 
 Configure the API environment variable `SUPABASE_URL` with the Tokyo development project URL (for example, `https://tahnhzhefqieocetzjpo.supabase.co`). Do not use the frontend publishable key as a substitute for this setting. The API intentionally returns HTTP 503 for this authenticated endpoint until `SUPABASE_URL` is configured; public health and market-data routes remain available.
 
-This endpoint is an authentication foundation only. A database trigger now creates a `USER` profile when a Supabase Auth user is registered. The `role` column is not writable by authenticated clients; the `full_name` user-metadata value is used only as display text. Admin role provisioning remains a trusted database-administrator operation. Portfolio and watchlist authorization still require their own tables, ownership policies and tests.
+This endpoint is an authentication foundation only. A database trigger now creates a `USER` profile when a Supabase Auth user is registered. The `role` column is not writable by authenticated clients; the `full_name` user-metadata value is used only as display text. Admin role provisioning remains a trusted database-administrator operation. Watchlist and portfolio tables now exist in Tokyo development with owner-only RLS policies and restricted client grants. The frontend workspace screens and authenticated two-user integration tests are still pending.
 
 ## Profile database security
 
@@ -38,3 +38,14 @@ This endpoint is an authentication foundation only. A database trigger now creat
 - Authenticated users cannot insert/delete profiles or update `id`, `role`, `created_at` or `updated_at`.
 - A database trigger updates `updated_at`; profile creation is performed by a restricted trigger function in the non-exposed `private` schema.
 - Two-user database tests verified owner-only SELECT and UPDATE behavior; temporary test users were rolled back and no test users remain.
+
+
+## User Workspace database
+
+- Migration: `supabase/migrations/20261209042844_user_workspace.sql`.
+- Applied only to the Tokyo development project. Mumbai production remains unchanged.
+- `watchlists`, `watchlist_items` and `portfolios` all have RLS enabled with owner-scoped CRUD policies.
+- Watchlist items use a composite foreign key tying each item to a watchlist owned by the same user.
+- Authenticated clients cannot choose their own `user_id`, change the default-watchlist flag, change portfolio currency, or change initial capital after creation.
+- A restricted Auth trigger creates a default watchlist and an INR 100,000 paper portfolio for each new account. Existing accounts are backfilled.
+- The database schema, RLS flags, policy counts and client privilege boundaries were inspected after migration. Authenticated cross-user integration tests remain pending until test accounts can be exercised through Supabase Auth.
