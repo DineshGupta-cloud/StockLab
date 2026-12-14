@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T03:26:15.638578+00:00",
+  "updatedAt": "2026-12-14T20:03:52.187775+00:00",
   "provider": "Yahoo Finance via yfinance",
   "delayed": true,
   "disclaimer": "Indicative data only; may be delayed, incomplete or unavailable.",
@@ -9,42 +9,42 @@
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     },
     {
       "symbol": "TCS",
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     },
     {
       "symbol": "HDFCBANK",
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     },
     {
       "symbol": "ICICIBANK",
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     },
     {
       "symbol": "INFY",
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     },
     {
       "symbol": "ITC",
       "close": NaN,
       "change": NaN,
       "changePercent": NaN,
-      "date": "2026-12-11"
+      "date": "2026-12-14"
     }
   ]
 }
