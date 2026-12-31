@@ -1,50 +1,50 @@
 {
-  "updatedAt": "2026-12-30T17:42:24.743443+00:00",
+  "updatedAt": "2026-12-31T11:37:24.887531+00:00",
   "provider": "Yahoo Finance via yfinance",
   "delayed": true,
   "disclaimer": "Indicative data only; may be delayed, incomplete or unavailable.",
   "stocks": [
     {
       "symbol": "RELIANCE",
-      "close": 1220.7,
-      "change": -0.3,
-      "changePercent": -0.02,
-      "date": "2026-12-30"
+      "close": 1231.0,
+      "change": 10.3,
+      "changePercent": 0.84,
+      "date": "2026-12-31"
     },
     {
       "symbol": "TCS",
-      "close": 2432.4,
-      "change": -38.3,
-      "changePercent": -1.55,
-      "date": "2026-12-30"
+      "close": 2518.9,
+      "change": 86.5,
+      "changePercent": 3.56,
+      "date": "2026-12-31"
     },
     {
       "symbol": "HDFCBANK",
-      "close": 831.8,
-      "change": -18.95,
-      "changePercent": -2.23,
-      "date": "2026-12-30"
+      "close": 847.9,
+      "change": 16.1,
+      "changePercent": 1.94,
+      "date": "2026-12-31"
     },
     {
       "symbol": "ICICIBANK",
-      "close": 1612.0,
-      "change": -30.1,
-      "changePercent": -1.83,
-      "date": "2026-12-30"
+      "close": 1623.8,
+      "change": 11.8,
+      "changePercent": 0.73,
+      "date": "2026-12-31"
     },
     {
       "symbol": "INFY",
-      "close": 1088.0,
-      "change": -0.5,
-      "changePercent": -0.05,
-      "date": "2026-12-30"
+      "close": 1086.4,
+      "change": -1.6,
+      "changePercent": -0.15,
+      "date": "2026-12-31"
     },
     {
       "symbol": "ITC",
-      "close": 293.1,
-      "change": -4.95,
-      "changePercent": -1.66,
-      "date": "2026-12-30"
+      "close": 296.3,
+      "change": 3.2,
+      "changePercent": 1.09,
+      "date": "2026-12-31"
     }
   ]
 }
